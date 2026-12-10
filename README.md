@@ -37,9 +37,11 @@ HMPL.js provides the flexibility to build server-driven templates with minimal J
 
 ```html
 <div>
-  {{#request src="/api/my-component.html"}} {{#indicator trigger="pending"}}
-  <p>Loading...</p>
-  {{/indicator}} {{/request}}
+  {{#request src="/api/my-component.html"}}
+    {{#indicator trigger="pending"}}
+      <p>Loading...</p>
+    {{/indicator}}
+  {{/request}}
 </div>
 ```
 
@@ -111,10 +113,12 @@ If you need an option without using js, then by connecting the additional [hmpl-
     <main>
       <template hmpl>
         <div>
-          {{#request src="/api/my-component.html"}} {{#indicator
-          trigger="pending"}}
-          <p>Loading...</p>
-          {{/indicator}} {{/request}}
+          {{#request src="/api/my-component.html"}} 
+            {{#indicator
+              trigger="pending"}}
+              <p>Loading...</p>
+            {{/indicator}} 
+          {{/request}}
         </div>
       </template>
     </main>
