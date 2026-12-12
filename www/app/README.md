@@ -1,76 +1,33 @@
-# HMPL App Documentation
+# HMPL Documentation Site
 
-This is the official documentation for the **HMPL** project, built using Astro Starlight.
+The site is generated as static HTML from Markdown and uses no frontend or site framework.
 
-## Installation
+## Requirements
 
-Make sure you have **Node.js v18+** installed.
+- Node.js 18 or newer
 
-1. Clone the repository:
+## Development
 
-   ```bash
-   git clone https://github.com/hmpl-language/hmpl.git
-   cd hmpl/www/app
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-## Available Scripts
-
-| Script              | Description                           |
-| ------------------- | ------------------------------------- |
-| `npm run dev`       | Starts the local development server   |
-| `npm run build`     | Builds the static site for production |
-| `npm run preview`   | Previews the production build locally |
-| `npm run astro ...` | Runs any Astro CLI command            |
-
-### Start Development Server
-
-```bash
-npm run dev
+```sh
+npm install
+npm start
 ```
 
-The site will be available at: [http://localhost:4321](http://localhost:4321) (default Astro port)
+`npm start` and `npm run dev` build the site, serve it at `http://localhost:4321`, and watch Markdown, scripts, styles, and assets. Changes rebuild the site and automatically reload connected browser tabs. Set `PORT` to use another port.
 
-### Build for Production
+## Build and preview
 
-```bash
+```sh
 npm run build
-```
-
-The static site will be generated in the `dist/` folder.
-
-### Preview Production Build
-
-```bash
 npm run preview
 ```
 
-## Project Structure
+Static output is written to `dist/`. `npm run preview` serves the existing build without watching files. Deploy the contents of `dist/` to any static host.
 
-```
-new-app/
-├── public/                 # Static assets (images, fonts, etc.)
-├── src/
-│   ├── components/         # Vue & Astro components
-│   ├── content/            # Markdown documentation files
-│   ├── pages/              # Astro pages (routes)
-│   ├── styles/             # CSS files
-│   └── ...
-├── package.json
-├── astro.config.mjs        # Astro configuration
-├── tsconfig.json           # TypeScript configuration
-└── README.md               # This file
-```
+## Content and assets
 
-## Contributing
-
-1. Fork the repository
-2. Create a new branch: `git checkout -b feature/your-feature-name`
-3. Make your changes
-4. Commit your changes: `git commit -m 'Add: New section'`
-5. Push to your fork: `git push origin feature/your-feature-name`
-6. Open a Pull Request
+- Documentation Markdown: `src/content/docs/`
+- Homepage Markdown: `src/home.md`
+- Static assets and site styling: `public/`
+- Markdown-to-HTML generator: `scripts/build.js`
+- Local static server: `scripts/serve.js`

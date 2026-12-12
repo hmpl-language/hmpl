@@ -30,7 +30,7 @@ Get started with HMPL in just a few steps:
 
 - **[Vite Plugin](/vite-plugin)** - Use HMPL with Vite
 - **[Webpack](/webpack)** - Integrate with Webpack
-- **[VS Code Extension](/vs-code-extension)** - Enhanced development experience
+- **[VS Code Extension](/vs-code-extension)** - Official extension; replaces legacy `hmpljs.hmpl`
 
 ## About
 

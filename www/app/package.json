@@ -5,26 +5,18 @@
   "type": "module",
   "version": "0.0.1",
   "scripts": {
-    "dev": "astro dev",
-    "start": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview",
-    "astro": "astro"
+    "dev": "node scripts/serve.js --watch",
+    "start": "node scripts/serve.js --watch",
+    "build": "node scripts/build.js",
+    "preview": "node scripts/serve.js"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.5",
-    "@astrojs/starlight": "^0.43.1",
-    "@astrojs/vue": "^7.1.6",
-    "astro": "^7.4.12",
-    "axios": "^1.21.1",
+    "gray-matter": "^4.0.3",
     "hmpl-js": "^3.2.1",
     "json5": "^2.2.3",
-    "sharp": "^0.35.5",
-    "starlight-theme-nova": "^0.12.3",
-    "toastr": "^2.1.4",
-    "vue": "^3.5.45"
-  },
-  "devDependencies": {
-    "typescript": "^6.0.3"
+    "markdown-it": "^14.1.0",
+    "markdown-it-anchor": "^9.2.0",
+    "markdown-it-container": "^4.0.0",
+    "shiki": "^4.6.1"
   }
 }

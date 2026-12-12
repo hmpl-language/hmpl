@@ -67,17 +67,16 @@ documentation, examples, and marketing copy.
 
 ### Documentation website
 
-- [`www/app/`](./www/app/) is the Astro + Starlight documentation and showcase
-  site.
+- [`www/app/`](./www/app/) is the framework-free documentation and showcase
+  site. A Node.js build script converts Markdown into static HTML.
 - Documentation pages live under
   [`www/app/src/content/docs/`](./www/app/src/content/docs/).
-- Vue components used by interactive examples and the home page are under
-  [`www/app/src/components/`](./www/app/src/components/).
-- [`www/app/astro.config.mjs`](./www/app/astro.config.mjs) configures Astro,
-  Starlight, navigation, sidebar, social links, sitemap generation, and the
-  documentation theme.
-- The app uses `@astrojs/starlight`, Vue, `starlight-theme-nova`, and the local
-  `hmpl-js` package dependency for examples.
+- The homepage is [`www/app/src/home.md`](./www/app/src/home.md); static assets,
+  CSS, and browser-side JavaScript live under [`www/app/public/`](./www/app/public/).
+- [`www/app/scripts/build.js`](./www/app/scripts/build.js) renders Markdown,
+  builds navigation, search data, and the sitemap into `www/app/dist/`.
+- The app uses Markdown processing libraries and keeps `hmpl-js` and `json5`
+  available for documentation examples. It has no frontend or site framework.
 - The deployed app/documentation URL used in current user-facing links is
   `https://hmpl-lang.vercel.app/`.
 
@@ -913,11 +912,8 @@ npm run build
 npm run preview
 ```
 
-`npm run build` is the smallest reliable check after editing Astro config,
-documentation pages, Vue components, navigation, or generated site behavior.
-The build may report pre-existing warnings about unresolved assets, large
-chunks, or missing optional content collections; distinguish warnings from
-actual failures.
+`npm run build` is the smallest reliable check after editing Markdown pages,
+the static HTML generator, navigation, or generated site behavior.
 
 ### Blog
 
@@ -997,7 +993,7 @@ contradiction into new examples.
 - Prefer existing public types, validation helpers, and error paths over
   `any`, duplicated parsing, or casts.
 - Keep core implementation changes in `src/`; do not edit generated `dist/`,
-  `build/`, `coverage/`, Astro `dist/`, or Jekyll `_site/` output.
+  `build/`, `coverage/`, `www/app/dist/`, or Jekyll `_site/` output.
 - Keep public API names and exported types backward compatible unless a versioned
   migration is intentionally being made.
 - If changing syntax, update the parser, types, focused tests, and the relevant

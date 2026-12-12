@@ -208,8 +208,8 @@ Based on it, you can make web applications.
             <img src="https://raw.githubusercontent.com/hmpl-language/media/refs/heads/main/VS%20Code.svg" width="100" alt="vs-code-extension">
         </td>
         <td>
-            <a href="https://marketplace.visualstudio.com/items?itemName=hmpljs.hmpl"><b>VS Code Extension</b></a><br>
-            <i>Syntax highlighting and tools for HMPL</i>
+            <a href="https://marketplace.visualstudio.com/items?itemName=hmpl-language.hmpl-vscode"><b>VS Code Extension</b></a><br>
+            <i>Official HMPL language support; replaces the legacy extension</i>
         </td>
         <td>
             <img src="https://raw.githubusercontent.com/hmpl-language/media/refs/heads/main/vite.png" width="100" alt="vite-plugin-hmpl">
