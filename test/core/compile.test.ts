@@ -23,6 +23,146 @@ import {
 import { checkFunction } from "../shared/utils";
 import { compile } from "../../src/main";
 import { e, eq, createTestObj1, createTestObj2 } from "./functions";
+import { strict as assert } from "node:assert";
+
+describe("socket block", () => {
+  it("renders successive messages and closes on disposal", () => {
+    const originalWebSocket = globalThis.WebSocket;
+    let socket: FakeSocket;
+    class FakeSocket {
+      onmessage: ((event: { data: string }) => void) | null = null;
+      closed = false;
+      constructor(public url: string) {
+        socket = this;
+      }
+      close() {
+        this.closed = true;
+      }
+    }
+    globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
+    try {
+      const instance = compile(
+        '<div>{{#socket src="ws://localhost:8000/socket"}}{{/socket}}</div>'
+      )();
+      assert.equal(socket!.url, "ws://localhost:8000/socket");
+      socket!.onmessage!({ data: "<p>First</p>" });
+      assert.equal(instance.response!.textContent, "First");
+      socket!.onmessage!({ data: "<p>Second</p>" });
+      assert.equal(instance.response!.textContent, "Second");
+      (instance as any).dispose();
+      assert.equal(socket!.closed, true);
+    } finally {
+      globalThis.WebSocket = originalWebSocket;
+    }
+  });
+
+  it("keeps sockets independent, renders indicators and filters nested tags", () => {
+    const originalWebSocket = globalThis.WebSocket;
+    const sockets: FakeSocket[] = [];
+    class FakeSocket {
+      onopen: (() => void) | null = null;
+      onmessage: ((event: { data: unknown }) => void) | null = null;
+      closed = false;
+      constructor() {
+        sockets.push(this);
+      }
+      close() {
+        this.closed = true;
+      }
+    }
+    globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
+    try {
+      const instance = compile(`<div>
+        {{#socket src="ws://localhost/one" disallowedTags=["script"]}}
+          {{#indicator trigger="connecting"}}<p title="it's connecting">Connecting</p>{{/indicator}}
+        {{/socket}}
+        {{#socket src="ws://localhost/two"}}{{/socket}}
+      </div>`)();
+      assert.equal(
+        instance.response!.querySelector("p")!.getAttribute("title"),
+        "it's connecting"
+      );
+      sockets[0].onmessage!({ data: "<div>First<script>bad()</script></div>" });
+      sockets[1].onmessage!({ data: "<p>Second</p>" });
+      assert.equal(instance.response!.textContent, "FirstSecond");
+      assert.equal(instance.response!.querySelector("script"), null);
+      sockets[0].onmessage!({ data: new ArrayBuffer(4) });
+      assert.equal(instance.response!.textContent, "FirstSecond");
+      instance.dispose!();
+      assert.ok(sockets.every((socket) => socket.closed));
+      sockets[0].onmessage!({ data: "<p>Ignored</p>" });
+      assert.equal(instance.response!.textContent, "FirstSecond");
+    } finally {
+      globalThis.WebSocket = originalWebSocket;
+    }
+  });
+
+  it("supports socket and request blocks in the same template", async () => {
+    const originalWebSocket = globalThis.WebSocket;
+    const originalFetch = globalThis.fetch;
+    let socket: FakeSocket;
+    class FakeSocket {
+      onmessage: ((event: { data: string }) => void) | null = null;
+      constructor() {
+        socket = this;
+      }
+      close() {}
+    }
+    globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
+    globalThis.fetch = async () =>
+      new Response('<p id="http-response">HTTP content</p>', {
+        headers: { "Content-Type": "text/html" }
+      });
+    try {
+      let resolveRequest!: () => void;
+      const requestComplete = new Promise<void>((resolve) => {
+        resolveRequest = resolve;
+      });
+      const instance = compile(`<div>
+        <button id="load">Load</button>
+        {{#request src="/api/test" after="click:#load"}}{{/request}}
+        {{#socket src="ws://localhost/socket"}}{{/socket}}
+      </div>`)({
+        get: ({ prop, request }) => {
+          if (prop === "response" && request?.status === 200) resolveRequest();
+        }
+      });
+      socket!.onmessage!({
+        data: '<p id="socket-response">Socket content</p>'
+      });
+      assert.equal(
+        instance.response!.querySelector("button")!.textContent,
+        "Load"
+      );
+      assert.equal(
+        instance.response!.querySelector("#socket-response")!.textContent,
+        "Socket content"
+      );
+      instance.response!.querySelector("button")!.click();
+      await requestComplete;
+      assert.equal(
+        instance.response!.querySelector("#http-response")!.textContent,
+        "HTTP content"
+      );
+      socket!.onmessage!({
+        data: '<p id="socket-response">Updated socket</p>'
+      });
+      assert.equal(
+        instance.response!.querySelector("#socket-response")!.textContent,
+        "Updated socket"
+      );
+      assert.equal(
+        instance.response!.querySelector("#http-response")!.textContent,
+        "HTTP content"
+      );
+      assert.equal(instance.requests!.length, 2);
+      instance.dispose!();
+    } finally {
+      globalThis.WebSocket = originalWebSocket;
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
 
 /**
  * Function "compile"

@@ -64,6 +64,7 @@ const navigation = [
     label: "Block Helpers",
     links: [
       ["request", "block-helpers/request"],
+      ["socket", "block-helpers/socket"],
       ["indicator", "block-helpers/indicator"]
     ]
   },
@@ -105,8 +106,6 @@ const navigation = [
     links: [
       ["DOM", "dom"],
       ["Examples", "examples"],
-      ["Migration from HTMX", "migration-from-htmx"],
-      ["Migration from Alpine.js", "migration-from-alpinejs"],
       ["Server Configuration", "server-configuration"],
       ["Vite Plugin", "vite-plugin"],
       ["Webpack", "webpack"],
@@ -117,6 +116,8 @@ const navigation = [
     label: "About",
     links: [
       ["Migration from v2 to v3", "about/migration-from-v2-to-v3-version"],
+      ["Migration from HTMX", "migration-from-htmx"],
+      ["Migration from Alpine.js", "migration-from-alpinejs"],
       ["Security", "about/security"],
       ["Server Side Rendering", "about/server-side-rendering"],
       [

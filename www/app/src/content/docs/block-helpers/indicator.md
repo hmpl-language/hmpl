@@ -25,7 +25,7 @@ When duplicating indicators, the attribute is overwritten.
 
 ## Nesting
 
-Only HTML markup. Also, used only within the [request](/block-helpers/request) helper block.
+Only HTML markup. Used within a [request](/block-helpers/request) or [socket](/block-helpers/socket) helper block. Socket indicators use connection states instead of HTTP statuses.
 
 ```hmpl
 {{#indicator trigger=403}}

@@ -75,6 +75,12 @@ interface HMPLRequestsObject extends HMPLRequestInfo {
   nodeId?: number; // Optional ID of the node associated with this request
 }
 
+interface HMPLSocketsObject extends HMPLSocketInfo {
+  arrId?: number; // Needed to replace the block helper with a comment
+  el?: Comment; // Optional comment node related to the socket
+  nodeId?: number; // Optional ID of the node associated with this request
+}
+
 /**
  * Statuses based on the [Promise](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) state, as well as those based on HTTP codes without success.
  */
@@ -198,6 +204,18 @@ interface HMPLRequestInfo {
 }
 
 /**
+ * An object that defines the properties of a socket.
+ */
+interface HMPLSocketInfo {
+  src: string;
+  allowedContentTypes?: HMPLContentTypes;
+  indicators?: HMPLIndicator[];
+  sanitize?: HMPLSanitize;
+  disallowedTags?: HMPLDisallowedTags;
+  bind?: string | HMPLBindOptions;
+}
+
+/**
  * List of options for the autoBody property.
  */
 interface HMPLAutoBodyOptions {
@@ -288,6 +306,8 @@ interface HMPLInstance {
   response: undefined | Element | null; // Response element or null if not available.
   status?: HMPLRequestStatus; // Status code or state of the current instance.
   requests?: HMPLRequest[]; // Array of requests associated with this instance.
+  sockets?: WebSocket[];
+  dispose?: () => void;
 }
 
 /**
@@ -355,7 +375,9 @@ interface RequestFunctionParams {
 }
 
 type RequestFunction = (params: RequestFunctionParams) => void;
-type RenderFunction = (requestFunction: RequestFunction) => HMPLTemplateFunction;
+type RenderFunction = (
+  requestFunction: RequestFunction
+) => HMPLTemplateFunction;
 
 interface RenderTemplateParams {
   currentEl: Element | Comment;
@@ -377,9 +399,7 @@ interface RenderTemplateParams {
 type HMPLRequestFunction = (
   el: Element,
   options:
-    | HMPLRequestInitFunction
-    | HMPLRequestInit
-    | HMPLIdentificationRequestInit[],
+    HMPLRequestInitFunction | HMPLRequestInit | HMPLIdentificationRequestInit[],
   templateObject: HMPLInstance,
   data: HMPLData,
   statusValue: HMPLStatusValues,
@@ -399,9 +419,7 @@ type HMPLRenderFunction = (
   requestFunction: HMPLRequestFunction
 ) => (
   options?:
-    | HMPLRequestInitFunction
-    | HMPLRequestInit
-    | HMPLIdentificationRequestInit[]
+    HMPLRequestInitFunction | HMPLRequestInit | HMPLIdentificationRequestInit[]
 ) => HMPLInstance;
 
 /**
@@ -416,9 +434,7 @@ type HMPLCompile = (
  * Sets options for the template function.
  */
 type HMPLTemplateFunctionOptions =
-  | HMPLIdentificationRequestInit[]
-  | HMPLRequestInit
-  | HMPLRequestInitFunction;
+  HMPLIdentificationRequestInit[] | HMPLRequestInit | HMPLRequestInitFunction;
 
 /**
  * The function returned in response to the compile function. Creates template instances.
@@ -435,6 +451,7 @@ export {
   HMPLRequestInitFunction,
   HMPLInstanceContext,
   HMPLRequestsObject,
+  HMPLSocketsObject,
   HMPLRequestContext,
   HMPLInitalStatus,
   HMPLIndicatorTrigger,
