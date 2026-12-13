@@ -228,6 +228,10 @@ input {
   margin-left: auto;
   border-right: 1px solid #ffffff1a;
 }
+.nav-inner .github-link:hover {
+  background: #0055a8;
+  color: #fff;
+}
 .github-stars {
   display: inline-flex;
   align-items: center;
@@ -236,16 +240,13 @@ input {
   margin-left: 7px;
   padding: 2px 6px;
   color: #fff;
-  background: #0b496a;
-  border: 1px solid #6fa7c1;
-  border-radius: 3px;
   font-size: 12px;
   line-height: 1.2;
   text-shadow: none;
   white-space: nowrap;
 }
 .github-star-icon {
-  color: #c5d0d6;
+  color: #fff;
   font-size: 14px;
 }
 .github-stars [data-github-star-count] {

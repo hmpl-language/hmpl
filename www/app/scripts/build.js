@@ -105,6 +105,8 @@ const navigation = [
     links: [
       ["DOM", "dom"],
       ["Examples", "examples"],
+      ["Migration from HTMX", "migration-from-htmx"],
+      ["Migration from Alpine.js", "migration-from-alpinejs"],
       ["Server Configuration", "server-configuration"],
       ["Vite Plugin", "vite-plugin"],
       ["Webpack", "webpack"],
