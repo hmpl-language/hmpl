@@ -1,7 +1,7 @@
 import nock from "nock";
 import {
   RENDER_ERROR,
-  REQUEST_COMPONENT_ERROR,
+  REQUEST_ERROR,
   METHOD,
   BASE_URL,
   RESPONSE_ERROR,
@@ -170,7 +170,7 @@ describe("template function", () => {
           `<button>Click</button>{{#r src="/api/test" method="test" after="click:#increment"}}{{/r}}`
         )
       )(),
-    `${REQUEST_COMPONENT_ERROR}: The "${METHOD}" property has only GET, POST, PUT, PATCH, TRACE, OPTIONS or DELETE values`
+    `${REQUEST_ERROR}: The "${METHOD}" property has only GET, POST, PUT, PATCH, TRACE, OPTIONS or DELETE values`
   );
   e(
     "throws an error if the EVENT TARGET doesn't exist",
@@ -180,7 +180,7 @@ describe("template function", () => {
   e(
     "throws an error if Memoization enabled without the Repetition mode enabled",
     () => compile(`{{#r src="/api/test" memo=true}}{{/r}}`)(),
-    `${REQUEST_COMPONENT_ERROR}: Memoization works in the enabled repetition mode`
+    `${REQUEST_ERROR}: Memoization works in the enabled repetition mode`
   );
   e(
     `throws an error if the '${REQUEST_INIT_GET}' property in the RequestInit object is a function`,
@@ -248,7 +248,7 @@ describe("template function", () => {
           `<button>Click</button>{{#r src="/api/test" after="click:#increment" memo=true repeat=false}}{{/r}}`
         )
       )(),
-    `${REQUEST_COMPONENT_ERROR}: Memoization works in the enabled repetition mode`
+    `${REQUEST_ERROR}: Memoization works in the enabled repetition mode`
   );
   e(
     "throws an error if the selector nodes are not found",
@@ -283,22 +283,22 @@ describe("template function", () => {
   e(
     "throws an error if passed duplicate indicator triggers",
     () => compile(createTestObj2(`${eq0}`))(),
-    `${REQUEST_COMPONENT_ERROR}: Indicator trigger must be unique`
+    `${REQUEST_ERROR}: Indicator trigger must be unique`
   );
   e(
     "throws an error if provided an invalid indicator trigger",
     () => compile(createTestObj2(`${eq1}`))(),
-    `${REQUEST_COMPONENT_ERROR}: Failed to activate or detect the indicator`
+    `${REQUEST_ERROR}: Failed to activate or detect the indicator`
   );
   e(
     "throws an error if trigger is not provided to the indicators",
     () => compile(createTestObj2(`${eq2}`))(),
-    `${REQUEST_COMPONENT_ERROR}: Failed to activate or detect the indicator`
+    `${REQUEST_ERROR}: Failed to activate or detect the indicator`
   );
   e(
     "throws an error if trigger is a number and the value is not provided to the indicators",
     () => compile(createTestObj2(`${eq3}`))(),
-    `${REQUEST_COMPONENT_ERROR}: Failed to activate or detect the indicator`
+    `${REQUEST_ERROR}: Failed to activate or detect the indicator`
   );
   e(
     "throws an error if interval is used with memoized request",
@@ -308,7 +308,7 @@ describe("template function", () => {
           `<button id="increment">Click</button>{{#r src="/api/test" after="click:#increment" memo=true interval=1000}}{{/r}}`
         )
       )(),
-    `${REQUEST_COMPONENT_ERROR}: The "${INTERVAL}" property does not work with repetition mode yet`
+    `${REQUEST_ERROR}: The "${INTERVAL}" property does not work with repetition mode yet`
   );
   e(
     "throws an error if interval is passed as a string instead of a number",
@@ -318,7 +318,7 @@ describe("template function", () => {
           `<button id="increment">Click</button>{{#r src="/api/test" after="click:#increment" memo=true interval="1000"}}{{/r}}`
         )
       )(),
-    `${REQUEST_COMPONENT_ERROR}: The "${INTERVAL}" value must be number`
+    `${REQUEST_ERROR}: The "${INTERVAL}" value must be number`
   );
   eq(
     "Should render memoized request after click with global memo disabled",
@@ -453,7 +453,7 @@ describe("template function", () => {
   eaeq(
     "throws an error if referenced request ID is not found",
     createTestObj2(`${eaeq1}`),
-    `${REQUEST_COMPONENT_ERROR}: ID referenced by request not found`,
+    `${REQUEST_ERROR}: ID referenced by request not found`,
     (params: HMPLRequestGetParams) => ({}) as any,
     (res: any) => [
       {
@@ -466,7 +466,7 @@ describe("template function", () => {
   eaeq(
     "throws an error if referenced request ID is not found",
     createTestObj2(`${eaeq1}`),
-    `${REQUEST_COMPONENT_ERROR}: ID referenced by request not found`,
+    `${REQUEST_ERROR}: ID referenced by request not found`,
     (params: HMPLRequestGetParams) => ({}) as any,
     (res: any) => [
       {
@@ -479,7 +479,7 @@ describe("template function", () => {
   eaeq(
     "throws an error if initialization data is not an array and request ID is not found",
     createTestObj2(`${eaeq1}`),
-    `${REQUEST_COMPONENT_ERROR}: ID referenced by request not found`,
+    `${REQUEST_ERROR}: ID referenced by request not found`,
     (params: HMPLRequestGetParams) => ({}) as any,
     (res: any) => ({}),
     {}

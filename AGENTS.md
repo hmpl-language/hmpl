@@ -648,7 +648,7 @@ invariants that are easy to break during parser or renderer changes:
   cache or leak DOM state between unrelated template instances.
 - Error names and categories are part of the observable behavior, including
   `CompileError`, `CompileOptionsError`, `ParseError`, `RenderError`,
-  `RequestComponentError`, `RequestInitError`, and `BadResponseError`.
+  `RequestError`, `RequestInitError`, and `BadResponseError`.
 
 The request initialization callback receives a context object. The current
 request context includes:

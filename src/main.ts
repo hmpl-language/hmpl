@@ -67,7 +67,8 @@ const BIND_PREFIX = `prefix`;
 const RESPONSE_ERROR = `BadResponseError`;
 const REQUEST_INIT_ERROR = `RequestInitError`;
 const RENDER_ERROR = `RenderError`;
-const REQUEST_COMPONENT_ERROR = `RequestComponentError`;
+const REQUEST_ERROR = `RequestError`;
+const SOCKET_ERROR = `SocketError`;
 const COMPILE_OPTIONS_ERROR = `CompileOptionsError`;
 const PARSE_ERROR = `ParseError`;
 const COMPILE_ERROR = `CompileError`;
@@ -83,6 +84,25 @@ const DEFAULT_BIND_PREFIX = `hmpl-status-`;
  * List of request options that are allowed.
  */
 const REQUEST_OPTIONS = [
+  SOURCE,
+  METHOD,
+  ID,
+  AFTER,
+  REPEAT,
+  INDICATORS,
+  MEMO,
+  AUTO_BODY,
+  ALLOWED_CONTENT_TYPES,
+  DISALLOWED_TAGS,
+  SANITIZE,
+  INTERVAL,
+  BIND
+];
+
+/**
+ * List of request options that are allowed.
+ */
+const SOCKET_OPTIONS = [
   SOURCE,
   METHOD,
   ID,
@@ -873,7 +893,7 @@ const renderTemplate = ({
     if (req.socket) {
       if (!source || typeof source !== "string") {
         createError(
-          `${REQUEST_COMPONENT_ERROR}: The "src" property is required for socket`
+          `${REQUEST_ERROR}: The "src" property is required for socket`
         );
       }
       if (isRequest) {
@@ -889,12 +909,10 @@ const renderTemplate = ({
           ) ||
           typeof indicator.content !== "string"
         ) {
-          createError(`${REQUEST_COMPONENT_ERROR}: Invalid socket indicator`);
+          createError(`${REQUEST_ERROR}: Invalid socket indicator`);
         }
         if (Object.hasOwn(indicators, indicator.trigger)) {
-          createError(
-            `${REQUEST_COMPONENT_ERROR}: Indicator trigger must be unique`
-          );
+          createError(`${REQUEST_ERROR}: Indicator trigger must be unique`);
         }
         indicators[indicator.trigger] = indicator.content;
       }
@@ -961,7 +979,7 @@ const renderTemplate = ({
       const method = (req[METHOD] || "GET").toLowerCase();
       if (!getIsMethodValid(method)) {
         createError(
-          `${REQUEST_COMPONENT_ERROR}: The "${METHOD}" property has only GET, POST, PUT, PATCH, TRACE, OPTIONS or DELETE values`
+          `${REQUEST_ERROR}: The "${METHOD}" property has only GET, POST, PUT, PATCH, TRACE, OPTIONS or DELETE values`
         );
       } else {
         const after = req[AFTER];
@@ -983,7 +1001,7 @@ const renderTemplate = ({
 
           if (statusValuesGenerator.hasOwnProperty(bindStatus as string)) {
             createError(
-              `${REQUEST_COMPONENT_ERROR}: Duplicate binding target value "${bindStatus}"`
+              `${REQUEST_ERROR}: Duplicate binding target value "${bindStatus}"`
             );
           } else {
             statusValuesGenerator[bindStatus as string] =
@@ -1006,7 +1024,7 @@ const renderTemplate = ({
             if (req[MEMO]) {
               if (!isAll) {
                 createError(
-                  `${REQUEST_COMPONENT_ERROR}: Memoization works in the enabled repetition mode`
+                  `${REQUEST_ERROR}: Memoization works in the enabled repetition mode`
                 );
               } else {
                 isMemo = true;
@@ -1016,7 +1034,7 @@ const renderTemplate = ({
             }
           } else {
             createError(
-              `${REQUEST_COMPONENT_ERROR}: Memoization works in the enabled repetition mode`
+              `${REQUEST_ERROR}: Memoization works in the enabled repetition mode`
             );
           }
         } else {
@@ -1034,7 +1052,7 @@ const renderTemplate = ({
         if (!isReqIntervalUndefined) {
           if (isAll && after) {
             createError(
-              `${REQUEST_COMPONENT_ERROR}: The "${INTERVAL}" property does not work with repetition mode yet`
+              `${REQUEST_ERROR}: The "${INTERVAL}" property does not work with repetition mode yet`
             );
           }
         }
@@ -1063,7 +1081,7 @@ const renderTemplate = ({
           } else {
             autoBody = false;
             createError(
-              `${REQUEST_COMPONENT_ERROR}: The "${AUTO_BODY}" property does not work without the "${AFTER}" property`
+              `${REQUEST_ERROR}: The "${AUTO_BODY}" property does not work without the "${AFTER}" property`
             );
           }
         } else {
@@ -1116,11 +1134,11 @@ const renderTemplate = ({
             const { trigger, content } = val;
             if (!trigger)
               createError(
-                `${REQUEST_COMPONENT_ERROR}: Failed to activate or detect the indicator`
+                `${REQUEST_ERROR}: Failed to activate or detect the indicator`
               );
             if (!content)
               createError(
-                `${REQUEST_COMPONENT_ERROR}: Failed to activate or detect the indicator`
+                `${REQUEST_ERROR}: Failed to activate or detect the indicator`
               );
             if (
               CODES.indexOf(trigger as number) === -1 &&
@@ -1129,7 +1147,7 @@ const renderTemplate = ({
               trigger !== "error"
             ) {
               createError(
-                `${REQUEST_COMPONENT_ERROR}: Failed to activate or detect the indicator`
+                `${REQUEST_ERROR}: Failed to activate or detect the indicator`
               );
             }
             const elWrapper = getTemplateWrapper(
@@ -1148,9 +1166,7 @@ const renderTemplate = ({
             if (uniqueTriggers.indexOf(trigger) === -1) {
               uniqueTriggers.push(trigger);
             } else {
-              createError(
-                `${REQUEST_COMPONENT_ERROR}: Indicator trigger must be unique`
-              );
+              createError(`${REQUEST_ERROR}: Indicator trigger must be unique`);
             }
             newOn[`${trigger}`] = currentIndicator.content;
           }
@@ -1183,7 +1199,7 @@ const renderTemplate = ({
               }
               if (!result) {
                 createError(
-                  `${REQUEST_COMPONENT_ERROR}: ID referenced by request not found`
+                  `${REQUEST_ERROR}: ID referenced by request not found`
                 );
               }
 
@@ -1194,7 +1210,7 @@ const renderTemplate = ({
           } else {
             if (initId)
               createError(
-                `${REQUEST_COMPONENT_ERROR}: ID referenced by request not found`
+                `${REQUEST_ERROR}: ID referenced by request not found`
               );
             return options as HMPLRequestInit;
           }
@@ -1445,13 +1461,13 @@ const renderTemplate = ({
             };
           } else {
             createError(
-              `${REQUEST_COMPONENT_ERROR}: The "${AFTER}" property doesn't work without EventTargets`
+              `${REQUEST_ERROR}: The "${AFTER}" property doesn't work without EventTargets`
             );
           }
         } else {
           if (!isModeUndefined) {
             createError(
-              `${REQUEST_COMPONENT_ERROR}: The "${REPEAT}" property doesn't work without "${AFTER}" property`
+              `${REQUEST_ERROR}: The "${REPEAT}" property doesn't work without "${AFTER}" property`
             );
           }
         }
@@ -1460,7 +1476,7 @@ const renderTemplate = ({
       }
     } else {
       createError(
-        `${REQUEST_COMPONENT_ERROR}: The "${SOURCE}" property are not found or empty`
+        `${REQUEST_ERROR}: The "${SOURCE}" property are not found or empty`
       );
     }
   };
@@ -1583,9 +1599,7 @@ const validateAllowedContentTypes = (
   allowedContentTypes: any,
   isCompile = false
 ) => {
-  const currentError = isCompile
-    ? COMPILE_OPTIONS_ERROR
-    : REQUEST_COMPONENT_ERROR;
+  const currentError = isCompile ? COMPILE_OPTIONS_ERROR : REQUEST_ERROR;
   if (
     allowedContentTypes !== "*" &&
     !checkIsStringArray(allowedContentTypes, currentError)
@@ -1608,9 +1622,7 @@ const validateAutoBody = (
   isCompile = false
 ) => {
   const isObject = checkObject(autoBody);
-  const currentError = isCompile
-    ? COMPILE_OPTIONS_ERROR
-    : REQUEST_COMPONENT_ERROR;
+  const currentError = isCompile ? COMPILE_OPTIONS_ERROR : REQUEST_ERROR;
   if (typeof autoBody !== "boolean" && !isObject)
     createError(
       `${currentError}: Expected a boolean or object, but got neither`
@@ -1640,9 +1652,7 @@ const validateAutoBody = (
  * @throws An error if the input is not an array or contains unexpected disallowed tag values.
  */
 const validateDisallowedTags = (disallowedTags: any, isCompile = false) => {
-  const currentError = isCompile
-    ? COMPILE_OPTIONS_ERROR
-    : REQUEST_COMPONENT_ERROR;
+  const currentError = isCompile ? COMPILE_OPTIONS_ERROR : REQUEST_ERROR;
   const isArray = Array.isArray(disallowedTags);
   if (!isArray)
     createError(
@@ -1666,9 +1676,7 @@ const validateDisallowedTags = (disallowedTags: any, isCompile = false) => {
  * @throws An error if the input is not a boolean.
  */
 const validateSanitize = (sanitize: any, isCompile = false) => {
-  const currentError = isCompile
-    ? COMPILE_OPTIONS_ERROR
-    : REQUEST_COMPONENT_ERROR;
+  const currentError = isCompile ? COMPILE_OPTIONS_ERROR : REQUEST_ERROR;
   if (typeof sanitize !== "boolean") {
     createError(
       `${currentError}: The value of the property "${SANITIZE}" must be a boolean`
@@ -1724,9 +1732,7 @@ const validateIdentificationOptionsArray = (
  */
 const validateInterval = (time: any) => {
   if (typeof time !== "number") {
-    createError(
-      `${REQUEST_COMPONENT_ERROR}: The "${INTERVAL}" value must be number`
-    );
+    createError(`${REQUEST_ERROR}: The "${INTERVAL}" value must be number`);
   }
 };
 
@@ -1738,20 +1744,18 @@ const validateBindStatus = (value: any, isObject?: boolean) => {
   const validateBindTarget = (val: string) => {
     if (val.includes(" ")) {
       createError(
-        `${REQUEST_COMPONENT_ERROR}: The binding target "${val}" must not contain spaces`
+        `${REQUEST_ERROR}: The binding target "${val}" must not contain spaces`
       );
     }
   };
   if (isObject === undefined) isObject = checkObject(value);
   if (typeof value !== "string" && !isObject)
     createError(
-      `${REQUEST_COMPONENT_ERROR}: The "${BIND}" value must be a string or an object`
+      `${REQUEST_ERROR}: The "${BIND}" value must be a string or an object`
     );
   if (isObject) {
     if (!value.hasOwnProperty(BIND_TARGET))
-      createError(
-        `${REQUEST_COMPONENT_ERROR}: The "${BIND_TARGET}" property is missing`
-      );
+      createError(`${REQUEST_ERROR}: The "${BIND_TARGET}" property is missing`);
     for (const key in value as HMPLBindOptions) {
       switch (key) {
         case BIND_TARGET:
@@ -1760,14 +1764,12 @@ const validateBindStatus = (value: any, isObject?: boolean) => {
           const currentKey = isBindTarget ? BIND_TARGET : BIND_PREFIX;
           if (typeof value[key] !== "string")
             createError(
-              `${REQUEST_COMPONENT_ERROR}: The "${currentKey}" property should be a string`
+              `${REQUEST_ERROR}: The "${currentKey}" property should be a string`
             );
           if (isBindTarget) validateBindTarget(value[key]);
           break;
         default:
-          createError(
-            `${REQUEST_COMPONENT_ERROR}: Unexpected property "${key}"`
-          );
+          createError(`${REQUEST_ERROR}: Unexpected property "${key}"`);
           break;
       }
     }
@@ -1978,81 +1980,118 @@ export const compile: HMPLCompile = (
   if (requestsIndexes.length === 0)
     createError(`${PARSE_ERROR}: Block helper not found`);
 
-  const setRequest = (text: string) => {
+  const setBlockHelper = (text: string, isRequest: boolean) => {
     const parsedData = JSON5.parse(text);
     for (const key in parsedData) {
       const value = parsedData[key];
-      if (!REQUEST_OPTIONS.includes(key))
+      if (!(isRequest ? REQUEST_OPTIONS : SOCKET_OPTIONS).includes(key))
         createError(
-          `${REQUEST_COMPONENT_ERROR}: Property "${key}" is not processed`
+          `${isRequest ? REQUEST_ERROR : SOCKET_ERROR}: Property "${key}" is not processed`
         );
-      switch (key) {
-        case INDICATORS:
-          if (!Array.isArray(value)) {
-            createError(
-              `${REQUEST_COMPONENT_ERROR}: The value of the property "${key}" must be an array`
-            );
-          }
-          break;
-        case ID:
-          if (typeof value !== "string" && typeof value !== "number") {
-            createError(
-              `${REQUEST_COMPONENT_ERROR}: The value of the property "${key}" must be a string`
-            );
-          }
-          break;
-        case MEMO:
-        case REPEAT:
-          if (typeof value !== "boolean") {
-            createError(
-              `${REQUEST_COMPONENT_ERROR}: The value of the property "${key}" must be a boolean value`
-            );
-          }
-          break;
-        case AUTO_BODY:
-          validateAutoBody(value);
-          break;
-        case ALLOWED_CONTENT_TYPES:
-          validateAllowedContentTypes(value);
-          break;
-        case DISALLOWED_TAGS:
-          validateDisallowedTags(value);
-          break;
-        case SANITIZE:
-          validateSanitize(value);
-          break;
-        case INTERVAL:
-          validateInterval(value);
-          break;
-        case BIND:
-          validateBindStatus(value);
-          break;
-        default:
-          if (typeof value !== "string") {
-            createError(
-              `${REQUEST_COMPONENT_ERROR}: The value of the property "${key}" must be a string`
-            );
-          }
-          break;
+      if (isRequest) {
+        switch (key) {
+          case INDICATORS:
+            if (!Array.isArray(value)) {
+              createError(
+                `${REQUEST_ERROR}: The value of the property "${key}" must be an array`
+              );
+            }
+            break;
+          case ID:
+            if (typeof value !== "string" && typeof value !== "number") {
+              createError(
+                `${REQUEST_ERROR}: The value of the property "${key}" must be a string`
+              );
+            }
+            break;
+          case MEMO:
+          case REPEAT:
+            if (typeof value !== "boolean") {
+              createError(
+                `${REQUEST_ERROR}: The value of the property "${key}" must be a boolean value`
+              );
+            }
+            break;
+          case AUTO_BODY:
+            validateAutoBody(value);
+            break;
+          case ALLOWED_CONTENT_TYPES:
+            validateAllowedContentTypes(value);
+            break;
+          case DISALLOWED_TAGS:
+            validateDisallowedTags(value);
+            break;
+          case SANITIZE:
+            validateSanitize(value);
+            break;
+          case INTERVAL:
+            validateInterval(value);
+            break;
+          case BIND:
+            validateBindStatus(value);
+            break;
+          default:
+            if (typeof value !== "string") {
+              createError(
+                `${REQUEST_ERROR}: The value of the property "${key}" must be a string`
+              );
+            }
+            break;
+        }
+      } else {
+        switch (key) {
+          case SOURCE:
+            if (typeof value !== "string") {
+              createError(
+                `${SOCKET_ERROR}: The value of the property "${key}" must be a string`
+              );
+            }
+            break;
+          case INDICATORS:
+            if (!Array.isArray(value)) {
+              createError(
+                `${SOCKET_ERROR}: The value of the property "${key}" must be an array`
+              );
+            }
+            break;
+          case ALLOWED_CONTENT_TYPES:
+            validateAllowedContentTypes(value);
+            break;
+          case DISALLOWED_TAGS:
+            validateDisallowedTags(value);
+            break;
+          case SANITIZE:
+            validateSanitize(value);
+            break;
+          case BIND:
+            validateBindStatus(value);
+            break;
+        }
       }
     }
 
-    const requestObject = {
+    const blockHelperObject = {
       ...parsedData
     };
-    requests.push(requestObject as HMPLRequestsObject);
+    (isRequest ? requests : sockets).push(
+      blockHelperObject as HMPLRequestsObject | HMPLSocketsObject
+    );
   };
 
-  const setSocket = () => {};
+  const processIndexes = (isRequest: boolean = false) => {
+    const indexes = isRequest ? requestsIndexes : socketIndexes;
+    for (let i = 0; i < indexes.length; i++) {
+      const reqId = indexes[i];
+      const reqVal = templateArr[reqId];
+      console.log(reqVal);
+      setBlockHelper(reqVal, isRequest);
+      const comment = `<!--hmpl${i}-->`;
+      templateArr[reqId] = comment;
+    }
+  };
 
-  for (let i = 0; i < requestsIndexes.length; i++) {
-    const reqId = requestsIndexes[i];
-    const reqVal = templateArr[reqId];
-    console.log(reqVal);
-    setRequest(reqVal);
-    const comment = `<!--hmpl${i}-->`;
-    templateArr[reqId] = comment;
-  }
+  processIndexes(true);
+  processIndexes();
 
   template = templateArr.join("");
   let isRequest = false;
