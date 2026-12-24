@@ -390,7 +390,7 @@ interface RenderTemplateParams {
   isAllowedContentTypesUndefined: boolean;
   isDisallowedTagsUndefined: boolean;
   isSanitizeUndefined: boolean;
-  isRequest?: boolean;
+  isBlockHelperOnly?: boolean;
 }
 
 /**

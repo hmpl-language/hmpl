@@ -332,7 +332,7 @@ interface MakeRequestParams {
   dataObj: HMPLNodeObj | undefined;
   method: string;
   source: string;
-  isRequest: boolean;
+  isBlockHelperOnly: boolean;
   isRequests: boolean;
   isMemo: boolean;
   options?: HMPLRequestInit;
@@ -357,7 +357,7 @@ const makeRequest = ({
   dataObj,
   method,
   source,
-  isRequest,
+  isBlockHelperOnly,
   isRequests,
   isMemo,
   options = {},
@@ -465,7 +465,7 @@ const makeRequest = ({
     }
   }
 
-  const isRequestMemo = isMemo && !isRequest && dataObj?.memo;
+  const isRequestMemo = isMemo && !isBlockHelperOnly && dataObj?.memo;
   const getIsNotFulfilledStatus = (status: string | number) =>
     status === "rejected" ||
     (typeof status === "number" && (status < 200 || status > 299));
@@ -513,7 +513,7 @@ const makeRequest = ({
     isClone: boolean = true,
     isNodes: boolean = false
   ) => {
-    if (isRequest) {
+    if (isBlockHelperOnly) {
       (templateObject.response as any) = content!.cloneNode(true);
       get?.(createGetParams("response", content, requestContext));
     } else {
@@ -568,7 +568,7 @@ const makeRequest = ({
    * Replaces nodes with a comment node.
    */
   const setComment = () => {
-    if (isRequest) {
+    if (isBlockHelperOnly) {
       templateObject.response = undefined;
       get?.(createGetParams("response", undefined, requestContext));
     } else {
@@ -777,7 +777,7 @@ const makeRequest = ({
           sanitize,
           sanitizeConfig
         );
-        if (isRequest) {
+        if (isBlockHelperOnly) {
           (templateObject.response as any) = templateWrapper;
           get?.(createGetParams("response", templateWrapper, requestContext));
         } else {
@@ -886,7 +886,7 @@ const renderTemplate = ({
   isAllowedContentTypesUndefined,
   isDisallowedTagsUndefined,
   isSanitizeUndefined,
-  isRequest = false
+  isBlockHelperOnly = false
 }: RenderTemplateParams) => {
   const renderRequest = (req: HMPLRequestsObject, mainEl?: Element) => {
     const source = req[SOURCE];
@@ -896,7 +896,7 @@ const renderTemplate = ({
           `${REQUEST_ERROR}: The "src" property is required for socket`
         );
       }
-      if (isRequest) {
+      if (isBlockHelperOnly) {
         createError(
           `${RENDER_ERROR}: A socket block must be inside an element`
         );
@@ -984,9 +984,9 @@ const renderTemplate = ({
       } else {
         const after = req[AFTER];
         let bindStatus = req[BIND];
-        if (after && isRequest)
+        if (after && isBlockHelperOnly)
           createError(`${RENDER_ERROR}: EventTarget is undefined`);
-        if (bindStatus && isRequest)
+        if (bindStatus && isBlockHelperOnly)
           createError(`${RENDER_ERROR}: Binding target is undefined`);
 
         if (bindStatus) {
@@ -1233,7 +1233,7 @@ const renderTemplate = ({
           currentInterval
         }) => {
           const id = data.currentId;
-          if (isRequest) {
+          if (isBlockHelperOnly) {
             if (!reqEl) reqEl = mainEl!;
           } else {
             if (!reqEl) {
@@ -1252,7 +1252,7 @@ const renderTemplate = ({
           }
 
           let dataObj: HMPLNodeObj | undefined = undefined;
-          if (!isRequest) {
+          if (!isBlockHelperOnly) {
             if (isDataObj || indicators) {
               dataObj = currentHMPLElement!.objNode!;
               if (!dataObj!) {
@@ -1315,7 +1315,7 @@ const renderTemplate = ({
           let currentClearInterval = currentInterval
             ? () => clearInterval(currentInterval!)
             : undefined;
-          currentClearInterval = isRequest
+          currentClearInterval = isBlockHelperOnly
             ? currentClearInterval
             : dataObj?.interval?.clearInterval;
 
@@ -1338,7 +1338,7 @@ const renderTemplate = ({
             dataObj: dataObj!,
             method,
             source,
-            isRequest,
+            isBlockHelperOnly,
             isRequests,
             isMemo: isMemo!,
             options: requestInit,
@@ -1481,7 +1481,7 @@ const renderTemplate = ({
     }
   };
   let reqFn: RequestFunction | undefined;
-  if (isRequest) {
+  if (isBlockHelperOnly) {
     requests[0].el = currentEl as Comment;
     reqFn = renderRequest(requests[0]);
   } else {
@@ -1949,9 +1949,10 @@ export const compile: HMPLCompile = (
         parts.push(`{${transformedAttrs}${indicatorsPart}}`);
       }
 
-      requestsIndexes.push(parts.length - 1);
       if (nextOpen.open === openTags[2].open) {
         socketIndexes.push(parts.length - 1);
+      } else {
+        requestsIndexes.push(parts.length - 1);
       }
       pos = blockEnd + nextOpen.close.length;
     }
@@ -1977,18 +1978,20 @@ export const compile: HMPLCompile = (
   };
 
   const templateArr = parseTemplate(template);
-  if (requestsIndexes.length === 0)
+  if (requestsIndexes.length === 0 && socketIndexes.length === 0)
     createError(`${PARSE_ERROR}: Block helper not found`);
 
-  const setBlockHelper = (text: string, isRequest: boolean) => {
+  const setBlockHelper = (text: string, isRequestBlockHelper: boolean) => {
     const parsedData = JSON5.parse(text);
     for (const key in parsedData) {
       const value = parsedData[key];
-      if (!(isRequest ? REQUEST_OPTIONS : SOCKET_OPTIONS).includes(key))
+      if (
+        !(isRequestBlockHelper ? REQUEST_OPTIONS : SOCKET_OPTIONS).includes(key)
+      )
         createError(
-          `${isRequest ? REQUEST_ERROR : SOCKET_ERROR}: Property "${key}" is not processed`
+          `${isRequestBlockHelper ? REQUEST_ERROR : SOCKET_ERROR}: Property "${key}" is not processed`
         );
-      if (isRequest) {
+      if (isRequestBlockHelper) {
         switch (key) {
           case INDICATORS:
             if (!Array.isArray(value)) {
@@ -2073,19 +2076,20 @@ export const compile: HMPLCompile = (
     const blockHelperObject = {
       ...parsedData
     };
-    (isRequest ? requests : sockets).push(
+    (isRequestBlockHelper ? requests : sockets).push(
       blockHelperObject as HMPLRequestsObject | HMPLSocketsObject
     );
   };
 
-  const processIndexes = (isRequest: boolean = false) => {
-    const indexes = isRequest ? requestsIndexes : socketIndexes;
+  let templateIndex = 0;
+  const processIndexes = (isRequestBlockHelper: boolean = false) => {
+    const indexes = isRequestBlockHelper ? requestsIndexes : socketIndexes;
     for (let i = 0; i < indexes.length; i++) {
       const reqId = indexes[i];
       const reqVal = templateArr[reqId];
-      console.log(reqVal);
-      setBlockHelper(reqVal, isRequest);
-      const comment = `<!--hmpl${i}-->`;
+      setBlockHelper(reqVal, isRequestBlockHelper);
+      templateIndex++;
+      const comment = `<!--hmpl${templateIndex}-->`;
       templateArr[reqId] = comment;
     }
   };
@@ -2094,7 +2098,7 @@ export const compile: HMPLCompile = (
   processIndexes();
 
   template = templateArr.join("");
-  let isRequest = false;
+  let isBlockHelperOnly = false;
 
   const getElement = (template: string): Element | Comment | null => {
     const elWrapper = getTemplateWrapper(
@@ -2135,7 +2139,7 @@ export const compile: HMPLCompile = (
       const comment = elWrapper.content.firstChild;
       const isComment = comment?.nodeType === 8;
       if (isComment) {
-        isRequest = true;
+        isBlockHelperOnly = true;
         currentEl = comment as Comment;
       }
     }
@@ -2166,7 +2170,7 @@ export const compile: HMPLCompile = (
 
       const el = templateEl!.cloneNode(true) as Element;
       const templateObject: HMPLInstance = {
-        response: isRequest ? undefined : el
+        response: isBlockHelperOnly ? undefined : el
       };
       const data: HMPLData = {
         dataObjects: [],
@@ -2174,7 +2178,7 @@ export const compile: HMPLCompile = (
         currentId: 0
       };
 
-      if (!isRequest) {
+      if (!isBlockHelperOnly) {
         let id = -2;
         const parseSyntax = (currentElement: ChildNode) => {
           id++;
@@ -2311,6 +2315,6 @@ export const compile: HMPLCompile = (
     isAllowedContentTypesUndefined,
     isDisallowedTagsUndefined,
     isSanitizeUndefined,
-    isRequest
+    isBlockHelperOnly
   });
 };
