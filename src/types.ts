@@ -383,6 +383,8 @@ interface RenderTemplateParams {
   currentEl: Element | Comment;
   fn: RenderFunction;
   requests: HMPLRequestsObject[];
+  sockets: HMPLSocketsObject[];
+  socketBlockHelderIndexes: number[];
   statusValuesGenerator: HMPLStatusValuesGenerator;
   compileOptions: HMPLCompileOptions;
   isMemoUndefined: boolean;

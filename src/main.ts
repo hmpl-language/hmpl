@@ -879,6 +879,8 @@ const renderTemplate = ({
   currentEl,
   fn,
   requests,
+  sockets,
+  socketBlockHelderIndexes,
   statusValuesGenerator,
   compileOptions,
   isMemoUndefined,
@@ -890,91 +892,91 @@ const renderTemplate = ({
 }: RenderTemplateParams) => {
   const renderRequest = (req: HMPLRequestsObject, mainEl?: Element) => {
     const source = req[SOURCE];
-    if (req.socket) {
-      if (!source || typeof source !== "string") {
-        createError(
-          `${REQUEST_ERROR}: The "src" property is required for socket`
-        );
-      }
-      if (isBlockHelperOnly) {
-        createError(
-          `${RENDER_ERROR}: A socket block must be inside an element`
-        );
-      }
-      const indicators: Record<string, string> = {};
-      for (const indicator of req.indicators || []) {
-        if (
-          !["connecting", "open", "closed", "error"].includes(
-            String(indicator.trigger)
-          ) ||
-          typeof indicator.content !== "string"
-        ) {
-          createError(`${REQUEST_ERROR}: Invalid socket indicator`);
-        }
-        if (Object.hasOwn(indicators, indicator.trigger)) {
-          createError(`${REQUEST_ERROR}: Indicator trigger must be unique`);
-        }
-        indicators[indicator.trigger] = indicator.content;
-      }
-      const sanitize =
-        req.sanitize ?? compileOptions.sanitize ?? DEFAULT_SANITIZE;
-      const disallowedTags =
-        req.disallowedTags ??
-        compileOptions.disallowedTags ??
-        DEFAULT_DISALLOWED_TAGS;
-      return ({
-        data,
-        templateObject,
-        reqObject,
-        isRequests
-      }: RequestFunctionParams) => {
-        const marker = data.els.find((element) => element.id === req.nodeId)
-          ?.el as unknown as Comment;
-        if (!marker?.parentNode) {
-          createError(`${RENDER_ERROR}: Socket block not found`);
-        }
-        let nodes: ChildNode[] = [];
-        let disposed = false;
-        const render = (html: string) => {
-          if (disposed || !marker.parentNode) return;
-          const wrapper = getResponseElements(
-            html,
-            [],
-            sanitize,
-            compileOptions.sanitizeConfig
-          ) as HTMLTemplateElement;
-          for (const tag of disallowedTags) {
-            wrapper.content
-              .querySelectorAll(tag)
-              .forEach((element) => element.remove());
-          }
-          const nextNodes = Array.from(wrapper.content.childNodes);
-          for (const node of nodes) node.parentNode?.removeChild(node);
-          marker.parentNode.insertBefore(wrapper.content, marker);
-          nodes = nextNodes;
-          if (isRequests && reqObject) reqObject.response = nodes;
-        };
-        const renderIndicator = (state: string) => {
-          if (Object.hasOwn(indicators, state)) render(indicators[state]);
-        };
-        const socket = new WebSocket(source);
-        (templateObject.sockets ??= []).push(socket);
-        const previousDispose = templateObject.dispose;
-        templateObject.dispose = () => {
-          if (disposed) return;
-          disposed = true;
-          socket.close();
-          previousDispose?.();
-        };
-        renderIndicator("connecting");
-        socket.onopen = () => renderIndicator("open");
-        socket.onmessage = (event) => {
-          if (typeof event.data === "string") render(event.data);
-        };
-        socket.onerror = () => renderIndicator("error");
-        socket.onclose = () => renderIndicator("closed");
-      };
-    }
+    // if (req.socket) {
+    //   if (!source || typeof source !== "string") {
+    //     createError(
+    //       `${REQUEST_ERROR}: The "src" property is required for socket`
+    //     );
+    //   }
+    //   if (isBlockHelperOnly) {
+    //     createError(
+    //       `${RENDER_ERROR}: A socket block must be inside an element`
+    //     );
+    //   }
+    //   const indicators: Record<string, string> = {};
+    //   for (const indicator of req.indicators || []) {
+    //     if (
+    //       !["connecting", "open", "closed", "error"].includes(
+    //         String(indicator.trigger)
+    //       ) ||
+    //       typeof indicator.content !== "string"
+    //     ) {
+    //       createError(`${REQUEST_ERROR}: Invalid socket indicator`);
+    //     }
+    //     if (Object.hasOwn(indicators, indicator.trigger)) {
+    //       createError(`${REQUEST_ERROR}: Indicator trigger must be unique`);
+    //     }
+    //     indicators[indicator.trigger] = indicator.content;
+    //   }
+    //   const sanitize =
+    //     req.sanitize ?? compileOptions.sanitize ?? DEFAULT_SANITIZE;
+    //   const disallowedTags =
+    //     req.disallowedTags ??
+    //     compileOptions.disallowedTags ??
+    //     DEFAULT_DISALLOWED_TAGS;
+    //   return ({
+    //     data,
+    //     templateObject,
+    //     reqObject,
+    //     isRequests
+    //   }: RequestFunctionParams) => {
+    //     const marker = data.els.find((element) => element.id === req.nodeId)
+    //       ?.el as unknown as Comment;
+    //     if (!marker?.parentNode) {
+    //       createError(`${RENDER_ERROR}: Socket block not found`);
+    //     }
+    //     let nodes: ChildNode[] = [];
+    //     let disposed = false;
+    //     const render = (html: string) => {
+    //       if (disposed || !marker.parentNode) return;
+    //       const wrapper = getResponseElements(
+    //         html,
+    //         [],
+    //         sanitize,
+    //         compileOptions.sanitizeConfig
+    //       ) as HTMLTemplateElement;
+    //       for (const tag of disallowedTags) {
+    //         wrapper.content
+    //           .querySelectorAll(tag)
+    //           .forEach((element) => element.remove());
+    //       }
+    //       const nextNodes = Array.from(wrapper.content.childNodes);
+    //       for (const node of nodes) node.parentNode?.removeChild(node);
+    //       marker.parentNode.insertBefore(wrapper.content, marker);
+    //       nodes = nextNodes;
+    //       if (isRequests && reqObject) reqObject.response = nodes;
+    //     };
+    //     const renderIndicator = (state: string) => {
+    //       if (Object.hasOwn(indicators, state)) render(indicators[state]);
+    //     };
+    //     const socket = new WebSocket(source);
+    //     (templateObject.sockets ??= []).push(socket);
+    //     const previousDispose = templateObject.dispose;
+    //     templateObject.dispose = () => {
+    //       if (disposed) return;
+    //       disposed = true;
+    //       socket.close();
+    //       previousDispose?.();
+    //     };
+    //     renderIndicator("connecting");
+    //     socket.onopen = () => renderIndicator("open");
+    //     socket.onmessage = (event) => {
+    //       if (typeof event.data === "string") render(event.data);
+    //     };
+    //     socket.onerror = () => renderIndicator("error");
+    //     socket.onclose = () => renderIndicator("closed");
+    //   };
+    // }
     if (source) {
       const method = (req[METHOD] || "GET").toLowerCase();
       if (!getIsMethodValid(method)) {
@@ -1482,7 +1484,8 @@ const renderTemplate = ({
   };
   let reqFn: RequestFunction | undefined;
   if (isBlockHelperOnly) {
-    requests[0].el = currentEl as Comment;
+    const isSocket = socketBlockHelderIndexes.length > 0;
+    (isSocket ? sockets : requests)[0].el = currentEl as Comment;
     reqFn = renderRequest(requests[0]);
   } else {
     let id = -2;
@@ -2081,16 +2084,18 @@ export const compile: HMPLCompile = (
     );
   };
 
-  let templateIndex = 0;
-  const processIndexes = (isRequestBlockHelper: boolean = false) => {
+  let templateIndex = -1;
+  const socketBlockHelderIndexes: number[] = [];
+
+  const processIndexes = (isRequestBlockHelper = false) => {
     const indexes = isRequestBlockHelper ? requestsIndexes : socketIndexes;
-    for (let i = 0; i < indexes.length; i++) {
-      const reqId = indexes[i];
+    for (const reqId of indexes) {
       const reqVal = templateArr[reqId];
       setBlockHelper(reqVal, isRequestBlockHelper);
+
       templateIndex++;
-      const comment = `<!--hmpl${templateIndex}-->`;
-      templateArr[reqId] = comment;
+      socketBlockHelderIndexes.push(templateIndex);
+      templateArr[reqId] = `<!--hmpl${templateIndex}-->`;
     }
   };
 
@@ -2308,6 +2313,8 @@ export const compile: HMPLCompile = (
     currentEl: templateEl as Element,
     fn: renderFn,
     requests,
+    sockets,
+    socketBlockHelderIndexes,
     statusValuesGenerator,
     compileOptions: options,
     isMemoUndefined,
