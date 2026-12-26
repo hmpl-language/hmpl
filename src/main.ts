@@ -16,7 +16,6 @@ import {
   HMPLRequestInfo,
   HMPLIndicator,
   HMPLIndicatorTrigger,
-  HMPLParsedIndicators,
   HMPLRequestStatus,
   HMPLCompileOptions,
   HMPLRequestInitFunction,
@@ -24,8 +23,7 @@ import {
   HMPLInstanceContext,
   HMPLAutoBodyOptions,
   HMPLContentTypes,
-  HMPLDisallowedTags,
-  HMPLSanitize,
+  HMPLDisallowedTag,
   HMPLClearInterval,
   HMPLRequestGetParams,
   HMPLStatusAttr,
@@ -35,11 +33,12 @@ import {
   HMPLBindOptions,
   HMPLStatusValuesGenerator,
   HMPLTemplateFunctionOptions,
-  RequestFunctionParams,
-  RequestFunction,
+  BlockHelperFunctionParams,
+  BlockHelperFunction,
   RenderFunction,
   RenderTemplateParams,
-  HMPLSocketsObject
+  HMPLSocketsObject,
+  MakeRequestParams
 } from "./types";
 
 /**
@@ -104,17 +103,10 @@ const REQUEST_OPTIONS = [
  */
 const SOCKET_OPTIONS = [
   SOURCE,
-  METHOD,
-  ID,
-  AFTER,
-  REPEAT,
   INDICATORS,
-  MEMO,
-  AUTO_BODY,
   ALLOWED_CONTENT_TYPES,
   DISALLOWED_TAGS,
   SANITIZE,
-  INTERVAL,
   BIND
 ];
 
@@ -143,6 +135,17 @@ const CODES = [
 ];
 
 /**
+ * WebSocket connection states and error event used as indicator triggers.
+ */
+const SOCKET_INDICATOR_TRIGGERS = [
+  "connecting",
+  "open",
+  "closing",
+  "closed",
+  "error"
+];
+
+/**
  * Tags available for deletion from response
  */
 const DISALLOWED_TAGS_VALUES = ["script", "style", "iframe"];
@@ -160,7 +163,7 @@ const DEFAULT_ALLOWED_CONTENT_TYPES: HMPLContentTypes = ["text/html"];
 /**
  * Default value for tags to remove from response
  */
-const DEFAULT_DISALLOWED_TAGS: HMPLDisallowedTags = [];
+const DEFAULT_DISALLOWED_TAGS: HMPLDisallowedTag[] = [];
 
 /**
  * Checks if the provided value is an object (excluding arrays and null).
@@ -169,6 +172,56 @@ const DEFAULT_DISALLOWED_TAGS: HMPLDisallowedTags = [];
  */
 const checkObject = (val: any) => {
   return typeof val === "object" && !Array.isArray(val) && val !== null;
+};
+
+/**
+ * Checks whether a value contains options for a request or socket block helper.
+ * @param value - The value to check.
+ * @returns True if the value has its own request or socket property.
+ */
+const isBlockHelperOptions = (
+  value: unknown
+): value is { request?: unknown; socket?: unknown } =>
+  checkObject(value) &&
+  (Object.prototype.hasOwnProperty.call(value, "request") ||
+    Object.prototype.hasOwnProperty.call(value, "socket"));
+
+/**
+ * Selects an option for a block helper or returns the shared option.
+ * @param value - The shared option or options grouped by block helper.
+ * @param blockHelper - The block helper whose option should be selected.
+ * @returns The selected option, or undefined if it is not provided.
+ */
+const getBlockHelperOption = <T>(
+  value: T | { request?: T; socket?: T } | undefined,
+  blockHelper: "request" | "socket"
+): T | undefined => {
+  if (isBlockHelperOptions(value)) {
+    return value[blockHelper] as T | undefined;
+  }
+  return value as T | undefined;
+};
+
+/**
+ * Validates a shared compile option or each block-helper-specific option.
+ * @param value - The compile option to validate.
+ * @param validate - The validator called with compile-time error handling enabled.
+ * @throws An error for an unexpected block helper or an invalid option.
+ */
+const validateCompileBlockHelperOption = (
+  value: unknown,
+  validate: (value: any, isCompile: boolean) => void
+) => {
+  if (isBlockHelperOptions(value)) {
+    for (const key of Object.keys(value)) {
+      if (key !== "request" && key !== "socket") {
+        createError(`${COMPILE_OPTIONS_ERROR}: Unexpected property "${key}"`);
+      }
+      validate(value[key], true);
+    }
+  } else {
+    validate(value, true);
+  }
 };
 
 /**
@@ -263,8 +316,8 @@ const getTemplateWrapper = (
  */
 const getResponseElements = (
   response: string,
-  disallowedTags: HMPLDisallowedTags = [],
-  sanitize: HMPLSanitize,
+  disallowedTags: HMPLDisallowedTag[] = [],
+  sanitize: boolean,
   sanitizeConfig?: Config
 ) => {
   const elWrapper = getTemplateWrapper(response, sanitize, sanitizeConfig);
@@ -325,27 +378,6 @@ const createGetParams = (
     request
   };
 };
-
-interface MakeRequestParams {
-  el: Element | undefined;
-  mainEl: Element | undefined;
-  dataObj: HMPLNodeObj | undefined;
-  method: string;
-  source: string;
-  isBlockHelperOnly: boolean;
-  isRequests: boolean;
-  isMemo: boolean;
-  options?: HMPLRequestInit;
-  templateObject: HMPLInstance;
-  allowedContentTypes: HMPLContentTypes;
-  disallowedTags: HMPLDisallowedTags;
-  sanitize: HMPLSanitize;
-  statusValue?: HMPLStatusValue;
-  sanitizeConfig?: Config;
-  reqObject?: HMPLRequest;
-  indicators?: HMPLParsedIndicators;
-  currentClearInterval?: HMPLClearInterval;
-}
 
 /**
  * Makes an HTTP request and handles the response.
@@ -892,91 +924,6 @@ const renderTemplate = ({
 }: RenderTemplateParams) => {
   const renderRequest = (req: HMPLRequestsObject, mainEl?: Element) => {
     const source = req[SOURCE];
-    // if (req.socket) {
-    //   if (!source || typeof source !== "string") {
-    //     createError(
-    //       `${REQUEST_ERROR}: The "src" property is required for socket`
-    //     );
-    //   }
-    //   if (isBlockHelperOnly) {
-    //     createError(
-    //       `${RENDER_ERROR}: A socket block must be inside an element`
-    //     );
-    //   }
-    //   const indicators: Record<string, string> = {};
-    //   for (const indicator of req.indicators || []) {
-    //     if (
-    //       !["connecting", "open", "closed", "error"].includes(
-    //         String(indicator.trigger)
-    //       ) ||
-    //       typeof indicator.content !== "string"
-    //     ) {
-    //       createError(`${REQUEST_ERROR}: Invalid socket indicator`);
-    //     }
-    //     if (Object.hasOwn(indicators, indicator.trigger)) {
-    //       createError(`${REQUEST_ERROR}: Indicator trigger must be unique`);
-    //     }
-    //     indicators[indicator.trigger] = indicator.content;
-    //   }
-    //   const sanitize =
-    //     req.sanitize ?? compileOptions.sanitize ?? DEFAULT_SANITIZE;
-    //   const disallowedTags =
-    //     req.disallowedTags ??
-    //     compileOptions.disallowedTags ??
-    //     DEFAULT_DISALLOWED_TAGS;
-    //   return ({
-    //     data,
-    //     templateObject,
-    //     reqObject,
-    //     isRequests
-    //   }: RequestFunctionParams) => {
-    //     const marker = data.els.find((element) => element.id === req.nodeId)
-    //       ?.el as unknown as Comment;
-    //     if (!marker?.parentNode) {
-    //       createError(`${RENDER_ERROR}: Socket block not found`);
-    //     }
-    //     let nodes: ChildNode[] = [];
-    //     let disposed = false;
-    //     const render = (html: string) => {
-    //       if (disposed || !marker.parentNode) return;
-    //       const wrapper = getResponseElements(
-    //         html,
-    //         [],
-    //         sanitize,
-    //         compileOptions.sanitizeConfig
-    //       ) as HTMLTemplateElement;
-    //       for (const tag of disallowedTags) {
-    //         wrapper.content
-    //           .querySelectorAll(tag)
-    //           .forEach((element) => element.remove());
-    //       }
-    //       const nextNodes = Array.from(wrapper.content.childNodes);
-    //       for (const node of nodes) node.parentNode?.removeChild(node);
-    //       marker.parentNode.insertBefore(wrapper.content, marker);
-    //       nodes = nextNodes;
-    //       if (isRequests && reqObject) reqObject.response = nodes;
-    //     };
-    //     const renderIndicator = (state: string) => {
-    //       if (Object.hasOwn(indicators, state)) render(indicators[state]);
-    //     };
-    //     const socket = new WebSocket(source);
-    //     (templateObject.sockets ??= []).push(socket);
-    //     const previousDispose = templateObject.dispose;
-    //     templateObject.dispose = () => {
-    //       if (disposed) return;
-    //       disposed = true;
-    //       socket.close();
-    //       previousDispose?.();
-    //     };
-    //     renderIndicator("connecting");
-    //     socket.onopen = () => renderIndicator("open");
-    //     socket.onmessage = (event) => {
-    //       if (typeof event.data === "string") render(event.data);
-    //     };
-    //     socket.onerror = () => renderIndicator("error");
-    //     socket.onclose = () => renderIndicator("closed");
-    //   };
-    // }
     if (source) {
       const method = (req[METHOD] || "GET").toLowerCase();
       if (!getIsMethodValid(method)) {
@@ -1018,7 +965,10 @@ const renderTemplate = ({
         const interval = req[INTERVAL];
         const isReqMemoUndefined = !req.hasOwnProperty(MEMO);
         const isReqIntervalUndefined = !req.hasOwnProperty(INTERVAL);
-        const sanitizeConfig = compileOptions[SANITIZE_CONFIG];
+        const sanitizeConfig = getBlockHelperOption<Config>(
+          compileOptions[SANITIZE_CONFIG],
+          "request"
+        );
         let isMemo = isMemoUndefined ? false : compileOptions[MEMO];
 
         if (!isReqMemoUndefined) {
@@ -1060,7 +1010,12 @@ const renderTemplate = ({
         }
 
         const isReqAutoBodyUndefined = !req.hasOwnProperty(AUTO_BODY);
-        let autoBody = isAutoBodyUndefined ? false : compileOptions[AUTO_BODY];
+        let autoBody = isAutoBodyUndefined
+          ? false
+          : (getBlockHelperOption<boolean | HMPLAutoBodyOptions>(
+              compileOptions[AUTO_BODY],
+              "request"
+            ) ?? false);
         if (!isReqAutoBodyUndefined) {
           if (after) {
             let reqAutoBody = req[AUTO_BODY];
@@ -1100,7 +1055,10 @@ const renderTemplate = ({
         );
         let allowedContentTypes = isAllowedContentTypesUndefined
           ? DEFAULT_ALLOWED_CONTENT_TYPES
-          : compileOptions[ALLOWED_CONTENT_TYPES]!;
+          : (getBlockHelperOption<HMPLContentTypes>(
+              compileOptions[ALLOWED_CONTENT_TYPES],
+              "request"
+            ) ?? DEFAULT_ALLOWED_CONTENT_TYPES);
         if (!isReqAllowedContentTypesUndefined) {
           const currentAllowedContentTypes = req[ALLOWED_CONTENT_TYPES]!;
           validateAllowedContentTypes(currentAllowedContentTypes);
@@ -1111,7 +1069,10 @@ const renderTemplate = ({
           !req.hasOwnProperty(DISALLOWED_TAGS);
         let disallowedTags = isDisallowedTagsUndefined
           ? DEFAULT_DISALLOWED_TAGS
-          : compileOptions[DISALLOWED_TAGS]!;
+          : (getBlockHelperOption<HMPLDisallowedTag[]>(
+              compileOptions[DISALLOWED_TAGS],
+              "request"
+            ) ?? DEFAULT_DISALLOWED_TAGS);
         if (!isReqDisallowedTagsUndefined) {
           const currentDisallowedTags = req[DISALLOWED_TAGS]!;
           validateDisallowedTags(currentDisallowedTags);
@@ -1121,7 +1082,10 @@ const renderTemplate = ({
         const isReqSanitizeUndefined = !req.hasOwnProperty(SANITIZE);
         let sanitize = isSanitizeUndefined
           ? DEFAULT_SANITIZE
-          : compileOptions[SANITIZE]!;
+          : (getBlockHelperOption<boolean>(
+              compileOptions[SANITIZE],
+              "request"
+            ) ?? DEFAULT_SANITIZE);
         if (!isReqSanitizeUndefined) {
           const currentSanitize = req[SANITIZE]!;
           validateSanitize(currentSanitize);
@@ -1220,13 +1184,13 @@ const renderTemplate = ({
 
         const isInterval = interval !== undefined;
         const isDataObj = (isAll && after) || isInterval;
-        const reqFunction: RequestFunction = ({
-          reqEl,
+        const blockHelperFunction: BlockHelperFunction = ({
+          blockHelperEl,
           options,
           templateObject,
           data,
           statusValues,
-          reqMainEl,
+          blockHelperMainEl,
           isArray = false,
           reqObject,
           isRequests = false,
@@ -1236,9 +1200,9 @@ const renderTemplate = ({
         }) => {
           const id = data.currentId;
           if (isBlockHelperOnly) {
-            if (!reqEl) reqEl = mainEl!;
+            if (!blockHelperEl) blockHelperEl = mainEl!;
           } else {
-            if (!reqEl) {
+            if (!blockHelperEl) {
               let currentEl: Element | undefined;
               const { els } = data;
               for (let i = 0; i < els.length; i++) {
@@ -1249,7 +1213,7 @@ const renderTemplate = ({
                   break;
                 }
               }
-              reqEl = currentEl!;
+              blockHelperEl = currentEl!;
             }
           }
 
@@ -1262,7 +1226,7 @@ const renderTemplate = ({
                   id,
                   nodes: null,
                   parentNode: null,
-                  comment: reqEl as unknown as Comment
+                  comment: blockHelperEl as unknown as Comment
                 };
                 if (isMemo) {
                   dataObj.memo = {
@@ -1335,8 +1299,8 @@ const renderTemplate = ({
             );
 
           makeRequest({
-            el: reqEl,
-            mainEl: reqMainEl,
+            el: blockHelperEl,
+            mainEl: blockHelperMainEl,
             dataObj: dataObj!,
             method,
             source,
@@ -1356,17 +1320,17 @@ const renderTemplate = ({
           });
         };
 
-        let currentReqFunction = reqFunction;
+        let currentBlockHelperFunction = blockHelperFunction;
         if (interval) {
           validateInterval(interval);
           const time = Number(interval);
-          currentReqFunction = ({
-            reqEl,
+          currentBlockHelperFunction = ({
+            blockHelperEl,
             options,
             templateObject,
             data,
             statusValues,
-            reqMainEl,
+            blockHelperMainEl,
             isArray = false,
             reqObject,
             isRequests = false,
@@ -1375,13 +1339,13 @@ const renderTemplate = ({
           }) => {
             let interval: ReturnType<typeof setInterval> | null = null;
             interval = setInterval(() => {
-              reqFunction({
-                reqEl,
+              blockHelperFunction({
+                blockHelperEl,
                 options,
                 templateObject,
                 data,
                 statusValues,
-                reqMainEl,
+                blockHelperMainEl,
                 isArray,
                 reqObject,
                 isRequests,
@@ -1393,7 +1357,7 @@ const renderTemplate = ({
           };
         }
 
-        let requestFunction = currentReqFunction;
+        let configuredBlockHelperFunction = currentBlockHelperFunction;
         if (after) {
           const setEvents = ({
             event,
@@ -1402,20 +1366,20 @@ const renderTemplate = ({
           }: {
             event: string;
             selector: string;
-            request: RequestFunctionParams;
+            request: BlockHelperFunctionParams;
           }) => {
-            const { reqMainEl } = request;
-            const els = reqMainEl!.querySelectorAll(selector);
+            const { blockHelperMainEl } = request;
+            const els = blockHelperMainEl!.querySelectorAll(selector);
             if (els.length === 0) {
               createError(`${RENDER_ERROR}: Selectors nodes not found`);
             }
 
             const afterFn = isAll
               ? (evt: Event) => {
-                  currentReqFunction({ ...request, event: evt });
+                  currentBlockHelperFunction({ ...request, event: evt });
                 }
               : (evt: Event) => {
-                  currentReqFunction({ ...request, event: evt });
+                  currentBlockHelperFunction({ ...request, event: evt });
                   for (let j = 0; j < els.length; j++) {
                     const currentAfterEl = els[j];
                     currentAfterEl.removeEventListener(event, afterFn);
@@ -1432,13 +1396,13 @@ const renderTemplate = ({
             const afterArr = after.split(":");
             const event = afterArr[0];
             const selector = afterArr.slice(1).join(":");
-            requestFunction = ({
-              reqEl,
+            configuredBlockHelperFunction = ({
+              blockHelperEl,
               options,
               templateObject,
               data,
               statusValues,
-              reqMainEl,
+              blockHelperMainEl,
               isArray = false,
               reqObject,
               isRequests = false,
@@ -1448,14 +1412,14 @@ const renderTemplate = ({
                 event,
                 selector,
                 request: {
-                  reqEl,
+                  blockHelperEl,
                   options,
                   templateObject,
                   data,
                   statusValues,
                   isArray,
                   isRequests,
-                  reqMainEl,
+                  blockHelperMainEl,
                   reqObject,
                   currentHMPLElement
                 }
@@ -1474,7 +1438,7 @@ const renderTemplate = ({
           }
         }
 
-        return requestFunction;
+        return configuredBlockHelperFunction;
       }
     } else {
       createError(
@@ -1482,11 +1446,145 @@ const renderTemplate = ({
       );
     }
   };
-  let reqFn: RequestFunction | undefined;
+
+  const renderSocket = (
+    socket: HMPLSocketsObject,
+    mainEl?: Element
+  ): BlockHelperFunction => {
+    const source = socket[SOURCE];
+    if (!source || typeof source !== "string") {
+      createError(`${SOCKET_ERROR}: The "src" property is required for socket`);
+    }
+
+    const indicators: Record<string, string> = {};
+    for (const indicator of socket.indicators || []) {
+      const trigger = String(indicator.trigger);
+      if (
+        !SOCKET_INDICATOR_TRIGGERS.includes(trigger) ||
+        typeof indicator.content !== "string"
+      ) {
+        createError(`${SOCKET_ERROR}: Invalid socket indicator`);
+      }
+      if (Object.prototype.hasOwnProperty.call(indicators, trigger)) {
+        createError(`${SOCKET_ERROR}: Indicator trigger must be unique`);
+      }
+      indicators[trigger] = indicator.content;
+    }
+
+    const sanitize =
+      socket.sanitize ??
+      getBlockHelperOption<boolean>(compileOptions.sanitize, "socket") ??
+      DEFAULT_SANITIZE;
+    const disallowedTags =
+      socket.disallowedTags ??
+      getBlockHelperOption<HMPLDisallowedTag[]>(
+        compileOptions.disallowedTags,
+        "socket"
+      ) ??
+      DEFAULT_DISALLOWED_TAGS;
+    const sanitizeConfig = getBlockHelperOption<Config>(
+      compileOptions.sanitizeConfig,
+      "socket"
+    );
+    const getOptions = (
+      options:
+        | HMPLRequestInitFunction
+        | HMPLRequestInit
+        | HMPLIdentificationRequestInit[],
+      isArray: boolean = false
+    ): HMPLRequestInit | HMPLRequestInitFunction => {
+      if (isArray) {
+        if (initId) {
+          let result: HMPLRequestInit | HMPLRequestInitFunction | undefined;
+          for (
+            let i = 0;
+            i < (options as HMPLIdentificationRequestInit[]).length;
+            i++
+          ) {
+            const currentOptions = options[i] as HMPLIdentificationRequestInit;
+            if (currentOptions.id === initId) {
+              result = currentOptions.value;
+              break;
+            }
+          }
+          if (!result) {
+            createError(`${REQUEST_ERROR}: ID referenced by request not found`);
+          }
+
+          return result as HMPLRequestInit;
+        } else {
+          return {};
+        }
+      } else {
+        if (initId)
+          createError(`${REQUEST_ERROR}: ID referenced by request not found`);
+        return options as HMPLRequestInit;
+      }
+    };
+
+    let currentBlockHelperFunction: BlockHelperFunction = (options) => {
+      console.log(options);
+      // const marker = (blockHelperEl ??
+      //   data.els.find((element) => element.id === socket.nodeId)
+      //     ?.el) as unknown as Comment;
+      // if (!marker?.parentNode) {
+      //   createError(`${RENDER_ERROR}: Socket block not found`);
+      // }
+
+      // let nodes: ChildNode[] = [];
+      // let disposed = false;
+      // const render = (html: string) => {
+      //   if (disposed || !marker.parentNode) return;
+      //   const wrapper = getResponseElements(
+      //     html,
+      //     [],
+      //     sanitize,
+      //     sanitizeConfig
+      //   ) as HTMLTemplateElement;
+      //   for (const tag of disallowedTags) {
+      //     wrapper.content
+      //       .querySelectorAll(tag)
+      //       .forEach((element) => element.remove());
+      //   }
+      //   const nextNodes = Array.from(wrapper.content.childNodes);
+      //   for (const node of nodes) node.parentNode?.removeChild(node);
+      //   marker.parentNode.insertBefore(wrapper.content, marker);
+      //   nodes = nextNodes;
+      //   if (isRequests && reqObject) reqObject.response = nodes;
+      // };
+      // const renderIndicator = (state: string) => {
+      //   if (Object.prototype.hasOwnProperty.call(indicators, state)) {
+      //     render(indicators[state]);
+      //   }
+      // };
+
+      // const connection = new WebSocket(source);
+      // (templateObject.sockets ??= []).push(connection);
+      // const previousDispose = templateObject.dispose;
+      // templateObject.dispose = () => {
+      //   if (disposed) return;
+      //   disposed = true;
+      //   connection.close();
+      //   previousDispose?.();
+      // };
+      // renderIndicator("connecting");
+      // connection.onopen = () => renderIndicator("open");
+      // connection.onmessage = (event) => {
+      //   if (typeof event.data === "string") render(event.data);
+      // };
+      // connection.onerror = () => renderIndicator("error");
+      // connection.onclose = () => renderIndicator("closed");
+    };
+
+    return currentBlockHelperFunction;
+  };
+  let blockHelpersFn: BlockHelperFunction | undefined;
   if (isBlockHelperOnly) {
     const isSocket = socketBlockHelderIndexes.length > 0;
     (isSocket ? sockets : requests)[0].el = currentEl as Comment;
-    reqFn = renderRequest(requests[0]);
+    blockHelpersFn = isSocket
+      ? renderSocket(sockets[0])
+      : renderRequest(requests[0]);
   } else {
     let id = -2;
     const getRequests = (currentElement: ChildNode) => {
@@ -1517,41 +1615,41 @@ const renderTemplate = ({
     getRequests(currentEl);
 
     if (requests.length > 1) {
-      const algorithm: RequestFunction[] = [];
+      const algorithm: BlockHelperFunction[] = [];
       for (let i = 0; i < requests.length; i++) {
         const currentRequest = requests[i];
         algorithm.push(renderRequest(currentRequest, currentEl as Element)!);
       }
 
-      reqFn = ({
-        reqEl,
+      blockHelpersFn = ({
+        blockHelperEl,
         options,
         templateObject,
         data,
         statusValues,
-        reqMainEl,
+        blockHelperMainEl,
         isArray = false
-      }: RequestFunctionParams) => {
-        if (!reqEl) {
-          reqEl = reqMainEl;
+      }: BlockHelperFunctionParams) => {
+        if (!blockHelperEl) {
+          blockHelperEl = blockHelperMainEl;
         }
 
         const requests: HMPLRequest[] = [];
         const els = data.els;
         for (let i = 0; i < els.length; i++) {
           const hmplElement = els[i];
-          const currentReqEl = hmplElement.el;
-          const currentReqFn = algorithm[i];
+          const currentBlockHelperEl = hmplElement.el;
+          const currentBlockHelperFn = algorithm[i];
           const currentReq: HMPLRequest = {
             response: undefined
           };
-          currentReqFn!({
-            reqEl: currentReqEl,
+          currentBlockHelperFn!({
+            blockHelperEl: currentBlockHelperEl,
             options,
             templateObject,
             data,
             statusValues,
-            reqMainEl: reqEl,
+            blockHelperMainEl: blockHelperEl,
             isArray,
             reqObject: currentReq,
             isRequests: true,
@@ -1564,11 +1662,11 @@ const renderTemplate = ({
       };
     } else {
       const currentRequest = requests[0];
-      reqFn = renderRequest(currentRequest, currentEl as Element);
+      blockHelpersFn = renderRequest(currentRequest, currentEl as Element);
     }
   }
 
-  return fn(reqFn!);
+  return fn(blockHelpersFn!);
 };
 
 /**
@@ -1661,7 +1759,7 @@ const validateDisallowedTags = (disallowedTags: any, isCompile = false) => {
     createError(
       `${currentError}: The value of the property "${DISALLOWED_TAGS}" must be an array`
     );
-  for (let i = 0; i < (disallowedTags as HMPLDisallowedTags).length; i++) {
+  for (let i = 0; i < (disallowedTags as HMPLDisallowedTag[]).length; i++) {
     const disallowedTag = disallowedTags[i];
     if (!DISALLOWED_TAGS_VALUES.includes(disallowedTag)) {
       createError(
@@ -1842,20 +1940,38 @@ export const compile: HMPLCompile = (
     );
 
   const isAutoBodyUndefined = !options.hasOwnProperty(AUTO_BODY);
-  if (!isAutoBodyUndefined) validateAutoBody(options[AUTO_BODY]!, true);
+  if (!isAutoBodyUndefined)
+    validateCompileBlockHelperOption(options[AUTO_BODY], validateAutoBody);
 
   const isAllowedContentTypesUndefined = !options.hasOwnProperty(
     ALLOWED_CONTENT_TYPES
   );
   if (!isAllowedContentTypesUndefined)
-    validateAllowedContentTypes(options[ALLOWED_CONTENT_TYPES]!, true);
+    validateCompileBlockHelperOption(
+      options[ALLOWED_CONTENT_TYPES],
+      validateAllowedContentTypes
+    );
 
   const isDisallowedTagsUndefined = !options.hasOwnProperty(DISALLOWED_TAGS);
   if (!isDisallowedTagsUndefined)
-    validateDisallowedTags(options[DISALLOWED_TAGS]!, true);
+    validateCompileBlockHelperOption(
+      options[DISALLOWED_TAGS],
+      validateDisallowedTags
+    );
 
   const isSanitizeUndefined = !options.hasOwnProperty(SANITIZE);
-  if (!isSanitizeUndefined) validateSanitize(options[SANITIZE]!, true);
+  if (!isSanitizeUndefined)
+    validateCompileBlockHelperOption(options[SANITIZE], validateSanitize);
+
+  if (isBlockHelperOptions(options[SANITIZE_CONFIG])) {
+    validateCompileBlockHelperOption(options[SANITIZE_CONFIG], (value) => {
+      if (!checkObject(value)) {
+        createError(
+          `${COMPILE_OPTIONS_ERROR}: sanitizeConfig must be an object`
+        );
+      }
+    });
+  }
 
   const requests: HMPLRequestsObject[] = [];
   const sockets: HMPLSocketsObject[] = [];
@@ -2163,7 +2279,7 @@ export const compile: HMPLCompile = (
     return newStatusValue;
   };
 
-  const renderFn: RenderFunction = (requestFunction) => {
+  const renderFn: RenderFunction = (blockHelperFunction) => {
     const templateFunction: HMPLTemplateFunction = (
       options: HMPLTemplateFunctionOptions = {}
     ): HMPLInstance => {
@@ -2276,25 +2392,25 @@ export const compile: HMPLCompile = (
 
       if (checkObject(options) || checkFunction(options)) {
         validateOptions(options as HMPLRequestInit | HMPLRequestInitFunction);
-        requestFunction({
-          reqEl: undefined,
+        blockHelperFunction({
+          blockHelperEl: undefined,
           options: options as HMPLRequestInit,
           templateObject,
           data,
           statusValues,
-          reqMainEl: el
+          blockHelperMainEl: el
         });
       } else if (Array.isArray(options)) {
         validateIdentificationOptionsArray(
           options as HMPLIdentificationRequestInit[]
         );
-        requestFunction({
-          reqEl: undefined,
+        blockHelperFunction({
+          blockHelperEl: undefined,
           options: options as HMPLIdentificationRequestInit[],
           templateObject,
           data,
           statusValues,
-          reqMainEl: el,
+          blockHelperMainEl: el,
           isArray: true
         });
       } else {

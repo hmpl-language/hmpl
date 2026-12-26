@@ -25,6 +25,118 @@ import { compile } from "../../src/main";
 import { e, eq, createTestObj1, createTestObj2 } from "./functions";
 import { strict as assert } from "node:assert";
 
+describe("block helper compile options", () => {
+  it("uses request settings instead of socket settings", async () => {
+    const originalFetch = globalThis.fetch;
+    const purifier = (window as any).DOMPurify;
+    const originalSanitize = purifier.sanitize;
+    const sanitizeConfig = { ALLOWED_TAGS: ["p"] };
+    let receivedConfig: unknown;
+    globalThis.fetch = async () =>
+      new Response("<p>Result</p><script>bad()</script>", {
+        headers: { "Content-Type": "text/html" }
+      });
+    purifier.sanitize = (html: string, config: unknown) => {
+      receivedConfig = config;
+      return html;
+    };
+
+    try {
+      let resolveResponse!: () => void;
+      const response = new Promise<void>((resolve) => {
+        resolveResponse = resolve;
+      });
+      const instance = compile(
+        '<div><button id="load">Load</button>{{#request src="/test" after="click:#load"}}{{/request}}</div>',
+        {
+          autoBody: { request: false, socket: true },
+          allowedContentTypes: { request: ["text/html"], socket: ["other"] },
+          sanitize: { request: true, socket: false },
+          disallowedTags: { request: ["script"], socket: ["iframe"] },
+          sanitizeConfig: { request: sanitizeConfig, socket: {} }
+        }
+      )({
+        get: ({ prop }) => {
+          if (prop === "response") resolveResponse();
+        }
+      });
+      instance.response!.querySelector("button")!.click();
+      await response;
+      assert.equal(instance.response!.querySelector("p")!.textContent, "Result");
+      assert.equal(instance.response!.querySelector("script"), null);
+      assert.equal(receivedConfig, sanitizeConfig);
+    } finally {
+      globalThis.fetch = originalFetch;
+      purifier.sanitize = originalSanitize;
+    }
+  });
+
+  it("lets request settings override block-specific compile options", async () => {
+    const originalFetch = globalThis.fetch;
+    const purifier = (window as any).DOMPurify;
+    const originalSanitize = purifier.sanitize;
+    let sanitizeCalled = false;
+    globalThis.fetch = async () =>
+      new Response("<p>Result</p><script>kept()</script>", {
+        headers: { "Content-Type": "text/html" }
+      });
+    purifier.sanitize = (html: string) => {
+      sanitizeCalled = true;
+      return html;
+    };
+
+    try {
+      let resolveResponse!: () => void;
+      const response = new Promise<void>((resolve) => {
+        resolveResponse = resolve;
+      });
+      const instance = compile(
+        '<div><button id="load">Load</button>{{#request src="/test" after="click:#load" sanitize=false disallowedTags=[] allowedContentTypes=["text/html"]}}{{/request}}</div>',
+        {
+          sanitize: { request: true },
+          disallowedTags: { request: ["script"] },
+          allowedContentTypes: { request: ["application/json"] }
+        }
+      )({
+        get: ({ prop }) => {
+          if (prop === "response") resolveResponse();
+        }
+      });
+      instance.response!.querySelector("button")!.click();
+      await response;
+      assert.equal(sanitizeCalled, false);
+      assert.notEqual(instance.response!.querySelector("script"), null);
+    } finally {
+      globalThis.fetch = originalFetch;
+      purifier.sanitize = originalSanitize;
+    }
+  });
+
+  it("validates socket-specific settings", () => {
+    const template = '<div>{{#request src="/test"}}{{/request}}</div>';
+    assert.throws(
+      () => compile(template, { sanitize: { socket: "yes" } as any }),
+      /CompileOptionsError:.*sanitize.*boolean/
+    );
+    assert.throws(
+      () => compile(template, { autoBody: { socket: { formData: 1 } } as any }),
+      /CompileOptionsError:.*formData.*boolean/
+    );
+    assert.throws(
+      () => compile(template, { sanitizeConfig: { socket: null } as any }),
+      /CompileOptionsError: sanitizeConfig must be an object/
+    );
+    assert.throws(
+      () => compile(template, { allowedContentTypes: { socket: [1] } as any }),
+      /CompileOptionsError:.*not a string/
+    );
+    assert.throws(
+      () => compile(template, { disallowedTags: { socket: ["div"] } as any }),
+      /CompileOptionsError:.*div.*not processed/
+    );
+  });
+});
+
 describe("socket block", () => {
   it("renders successive messages and closes on disposal", () => {
     const originalWebSocket = globalThis.WebSocket;

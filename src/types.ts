@@ -75,6 +75,9 @@ interface HMPLRequestsObject extends HMPLRequestInfo {
   nodeId?: number; // Optional ID of the node associated with this request
 }
 
+/**
+ * Socket settings with optional template node metadata.
+ */
 interface HMPLSocketsObject extends HMPLSocketInfo {
   arrId?: number; // Needed to replace the block helper with a comment
   el?: Comment; // Optional comment node related to the socket
@@ -167,16 +170,6 @@ type HMPLContentTypes = string[] | "*";
 type HMPLDisallowedTag = "script" | "style" | "iframe";
 
 /**
- * Tags to remove from response.
- */
-type HMPLDisallowedTags = HMPLDisallowedTag[];
-
-/**
- * Enabling sanitize method from DOMPurify.
- */
-type HMPLSanitize = boolean;
-
-/**
  * Options for binding an attribute with a request status
  */
 interface HMPLBindOptions {
@@ -197,8 +190,8 @@ interface HMPLRequestInfo {
   interval?: number; // Optional interval for repeated requests (in milliseconds)
   allowedContentTypes?: HMPLContentTypes; // Allowed Content-Types for response processing.
   indicators?: HMPLIndicator[]; // Array of indicators related to this request.
-  sanitize?: HMPLSanitize; // Sanitize the response content, ensuring it is safe to render.
-  disallowedTags?: HMPLDisallowedTags; // Tags to remove from response.
+  sanitize?: boolean; // Sanitize the response content, ensuring it is safe to render.
+  disallowedTags?: HMPLDisallowedTag[]; // Tags to remove from response.
   autoBody?: boolean | HMPLAutoBodyOptions; // Automatic generation of body for request.
   bind?: string | HMPLBindOptions; // Binding an attribute with a request status
 }
@@ -208,11 +201,36 @@ interface HMPLRequestInfo {
  */
 interface HMPLSocketInfo {
   src: string;
+  initId?: string | number;
   allowedContentTypes?: HMPLContentTypes;
   indicators?: HMPLIndicator[];
-  sanitize?: HMPLSanitize;
-  disallowedTags?: HMPLDisallowedTags;
+  sanitize?: boolean;
+  disallowedTags?: HMPLDisallowedTag[];
   bind?: string | HMPLBindOptions;
+}
+
+/**
+ * Settings and rendering state used to make an HTTP request.
+ */
+interface MakeRequestParams {
+  el: Element | undefined;
+  mainEl: Element | undefined;
+  dataObj: HMPLNodeObj | undefined;
+  method: string;
+  source: string;
+  isBlockHelperOnly: boolean;
+  isRequests: boolean;
+  isMemo: boolean;
+  options?: HMPLRequestInit;
+  templateObject: HMPLInstance;
+  allowedContentTypes: HMPLContentTypes;
+  disallowedTags: HMPLDisallowedTag[];
+  sanitize: boolean;
+  statusValue?: HMPLStatusValue;
+  sanitizeConfig?: Config;
+  reqObject?: HMPLRequest;
+  indicators?: HMPLParsedIndicators;
+  currentClearInterval?: HMPLClearInterval;
 }
 
 /**
@@ -223,15 +241,83 @@ interface HMPLAutoBodyOptions {
 }
 
 /**
+ * Auto-body settings for each block helper type.
+ */
+interface HMPLAutoBodyBlockHelperOptions {
+  request?: boolean | HMPLAutoBodyOptions;
+  socket?: boolean | HMPLAutoBodyOptions;
+}
+
+/**
+ * Shared or block-helper-specific auto-body settings.
+ */
+type HMPLAutoBody =
+  boolean | HMPLAutoBodyOptions | HMPLAutoBodyBlockHelperOptions;
+
+/**
+ * Allowed content types for each block helper type.
+ */
+interface HMPLAllowedContentTypesBlockHelperOptions {
+  request?: HMPLContentTypes;
+  socket?: HMPLContentTypes;
+}
+
+/**
+ * Shared or block-helper-specific allowed content types.
+ */
+type HMPLAllowedContentTypes =
+  HMPLContentTypes | HMPLAllowedContentTypesBlockHelperOptions;
+
+/**
+ * Sanitization settings for each block helper type.
+ */
+interface HMPLSanitizeBlockHelperOptions {
+  request?: boolean;
+  socket?: boolean;
+}
+
+/**
+ * Shared or block-helper-specific sanitization settings.
+ */
+type HMPLSanitize = boolean | HMPLSanitizeBlockHelperOptions;
+
+/**
+ * Disallowed HTML tags for each block helper type.
+ */
+interface HMPLDisallowedTagsBlockHelperOptions {
+  request?: HMPLDisallowedTag[];
+  socket?: HMPLDisallowedTag[];
+}
+
+/**
+ * Shared or block-helper-specific disallowed HTML tags.
+ */
+type HMPLDisallowedTags =
+  HMPLDisallowedTag[] | HMPLDisallowedTagsBlockHelperOptions;
+
+/**
+ * DOMPurify configurations for each block helper type.
+ */
+interface HMPLSanitizeConfigBlockHelperOptions {
+  request?: Config;
+  socket?: Config;
+}
+
+/**
+ * Shared or block-helper-specific DOMPurify configuration.
+ */
+type HMPLSanitizeConfig = Config | HMPLSanitizeConfigBlockHelperOptions;
+
+/**
  * Sets options for the compile function.
  */
 interface HMPLCompileOptions {
   memo?: boolean; // Indicates if memoization should be applied during compilation.
-  autoBody?: boolean | HMPLAutoBodyOptions; // Automatic generation of body for request.
-  allowedContentTypes?: HMPLContentTypes; // Allowed Content-Types for response processing.
+  autoBody?: HMPLAutoBody; // Automatic generation of body for request.
+  allowedContentTypes?: HMPLAllowedContentTypes; // Allowed Content-Types for response processing.
   sanitize?: HMPLSanitize; // Sanitize the response content, ensuring it is safe to render.
   disallowedTags?: HMPLDisallowedTags; // Tags to remove from response.
-  sanitizeConfig?: Config; // Configuration object for the sanitize function from DOMPurify
+  sanitizeConfig?: HMPLSanitizeConfig; // Configuration object for the sanitize function from DOMPurify
 }
 
 /**
@@ -359,13 +445,16 @@ interface HMPLData {
  */
 type HMPLClearInterval = () => void;
 
-interface RequestFunctionParams {
-  reqEl: Element | undefined;
+/**
+ * Parameters passed to a request or socket rendering function.
+ */
+interface BlockHelperFunctionParams {
+  blockHelperEl: Element | undefined;
   options: HMPLTemplateFunctionOptions;
   templateObject: HMPLInstance;
   data: HMPLData;
   statusValues: HMPLStatusValues;
-  reqMainEl?: Element;
+  blockHelperMainEl?: Element;
   isArray?: boolean;
   reqObject?: HMPLRequest;
   isRequests?: boolean;
@@ -374,11 +463,21 @@ interface RequestFunctionParams {
   currentInterval?: ReturnType<typeof setInterval> | null;
 }
 
-type RequestFunction = (params: RequestFunctionParams) => void;
+/**
+ * Processes a request or socket using its rendering parameters.
+ */
+type BlockHelperFunction = (params: BlockHelperFunctionParams) => void;
+
+/**
+ * Creates a template function from a request or socket processor.
+ */
 type RenderFunction = (
-  requestFunction: RequestFunction
+  blockHelperFunction: BlockHelperFunction
 ) => HMPLTemplateFunction;
 
+/**
+ * Parameters used to prepare a template for rendering.
+ */
 interface RenderTemplateParams {
   currentEl: Element | Comment;
   fn: RenderFunction;
@@ -445,6 +544,9 @@ type HMPLTemplateFunction = (
   options?: HMPLTemplateFunctionOptions
 ) => HMPLInstance;
 
+/**
+ * Maps dynamic attribute keys to their positions in an attribute value.
+ */
 type HMPLDynamicValues = Record<string, number[]>;
 
 // Exports
@@ -461,7 +563,6 @@ export {
   HMPLContentTypes,
   HMPLRequestInfo,
   HMPLCompileOptions,
-  HMPLParsedIndicators,
   HMPLTemplate,
   HMPLIdentificationRequestInit,
   HMPLNodeObj,
@@ -476,9 +577,17 @@ export {
   HMPLTemplateFunction,
   HMPLTemplateFunctionOptions,
   HMPLAutoBodyOptions,
-  HMPLDisallowedTag,
-  HMPLDisallowedTags,
+  HMPLAutoBodyBlockHelperOptions,
+  HMPLAutoBody,
+  HMPLAllowedContentTypesBlockHelperOptions,
+  HMPLAllowedContentTypes,
+  HMPLSanitizeBlockHelperOptions,
   HMPLSanitize,
+  HMPLDisallowedTagsBlockHelperOptions,
+  HMPLDisallowedTags,
+  HMPLSanitizeConfigBlockHelperOptions,
+  HMPLSanitizeConfig,
+  HMPLDisallowedTag,
   HMPLClearInterval,
   HMPLRequestGet,
   HMPLRequestGetParams,
@@ -489,8 +598,9 @@ export {
   HMPLDynamicValues,
   HMPLBindOptions,
   HMPLStatusValuesGenerator,
-  RequestFunctionParams,
-  RequestFunction,
+  BlockHelperFunctionParams,
+  BlockHelperFunction,
   RenderFunction,
-  RenderTemplateParams
+  RenderTemplateParams,
+  MakeRequestParams
 };
