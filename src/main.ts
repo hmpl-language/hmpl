@@ -38,7 +38,8 @@ import {
   RenderFunction,
   RenderTemplateParams,
   HMPLSocketsObject,
-  MakeRequestParams
+  MakeRequestParams,
+  ConnectWebSocketParams
 } from "./types";
 
 /**
@@ -861,6 +862,43 @@ const makeRequest = ({
     });
 };
 
+const connectWebSocket = ({
+  el,
+  mainEl,
+  source,
+  isBlockHelperOnly,
+  templateObject,
+  allowedContentTypes,
+  disallowedTags,
+  sanitize,
+  statusValue,
+  sanitizeConfig,
+  protocols
+}: ConnectWebSocketParams) => {
+  const updateDependentAttrs = (status: HMPLRequestStatus) => {
+    if (!statusValue) return;
+
+    const { dependentAttrs } = statusValue;
+    statusValue.value = status;
+    for (let i = 0; i < dependentAttrs.length; i++) {
+      const dependentAttr = dependentAttrs[i];
+      dependentAttr.setValue();
+    }
+  };
+
+  const updateNodes = (
+    content: HTMLTemplateElement,
+    isClone: boolean = true,
+    isNodes: boolean = false
+  ) => {
+    if (isBlockHelperOnly) {
+      (templateObject.response as any) = content!.cloneNode(true);
+      // get?.(createGetParams("response", content, requestContext));
+    }
+  };
+  // const connection = new WebSocket(source);
+};
+
 /**
  * Creates a context object for HMPL instance with optional event and clearInterval function.
  * @param event - Optional event object.
@@ -1456,20 +1494,12 @@ const renderTemplate = ({
       createError(`${SOCKET_ERROR}: The "src" property is required for socket`);
     }
 
-    const indicators: Record<string, string> = {};
-    for (const indicator of socket.indicators || []) {
-      const trigger = String(indicator.trigger);
-      if (
-        !SOCKET_INDICATOR_TRIGGERS.includes(trigger) ||
-        typeof indicator.content !== "string"
-      ) {
-        createError(`${SOCKET_ERROR}: Invalid socket indicator`);
-      }
-      if (Object.prototype.hasOwnProperty.call(indicators, trigger)) {
-        createError(`${SOCKET_ERROR}: Indicator trigger must be unique`);
-      }
-      indicators[trigger] = indicator.content;
-    }
+    const after = socket[AFTER];
+    let bindStatus = socket[BIND];
+    if (after && isBlockHelperOnly)
+      createError(`${RENDER_ERROR}: EventTarget is undefined`);
+    if (bindStatus && isBlockHelperOnly)
+      createError(`${RENDER_ERROR}: Binding target is undefined`);
 
     const sanitize =
       socket.sanitize ??
@@ -1486,6 +1516,61 @@ const renderTemplate = ({
       compileOptions.sanitizeConfig,
       "socket"
     );
+    const isReqAllowedContentTypesUndefined = !socket.hasOwnProperty(
+      ALLOWED_CONTENT_TYPES
+    );
+    let allowedContentTypes = isAllowedContentTypesUndefined
+      ? DEFAULT_ALLOWED_CONTENT_TYPES
+      : (getBlockHelperOption<HMPLContentTypes>(
+          compileOptions[ALLOWED_CONTENT_TYPES],
+          "socket"
+        ) ?? DEFAULT_ALLOWED_CONTENT_TYPES);
+    if (!isReqAllowedContentTypesUndefined) {
+      const currentAllowedContentTypes = socket[ALLOWED_CONTENT_TYPES]!;
+      validateAllowedContentTypes(currentAllowedContentTypes);
+      allowedContentTypes = currentAllowedContentTypes;
+    }
+    const initId = socket[ID];
+
+    let indicators: any = socket.indicators;
+    if (indicators) {
+      const parseIndicator = (val: HMPLIndicator) => {
+        const { trigger, content } = val;
+        if (!trigger)
+          createError(
+            `${REQUEST_ERROR}: Failed to activate or detect the indicator`
+          );
+        if (!content)
+          createError(
+            `${REQUEST_ERROR}: Failed to activate or detect the indicator`
+          );
+        if (!SOCKET_INDICATOR_TRIGGERS.includes(trigger)) {
+          createError(
+            `${REQUEST_ERROR}: Failed to activate or detect the indicator`
+          );
+        }
+        const elWrapper = getTemplateWrapper(content) as HTMLTemplateElement;
+        return {
+          ...val,
+          content: elWrapper
+        };
+      };
+      const newOn: any = {};
+      const uniqueTriggers: HMPLIndicatorTrigger[] = [];
+      for (let i = 0; i < indicators.length; i++) {
+        const currentIndicator = parseIndicator(indicators[i]);
+        const { trigger } = currentIndicator;
+        if (uniqueTriggers.indexOf(trigger) === -1) {
+          uniqueTriggers.push(trigger);
+        } else {
+          createError(`${REQUEST_ERROR}: Indicator trigger must be unique`);
+        }
+        newOn[`${trigger}`] = currentIndicator.content;
+      }
+
+      indicators = newOn;
+    }
+
     const getOptions = (
       options:
         | HMPLRequestInitFunction
@@ -1522,8 +1607,42 @@ const renderTemplate = ({
       }
     };
 
-    let currentBlockHelperFunction: BlockHelperFunction = (options) => {
-      console.log(options);
+    let currentBlockHelperFunction: BlockHelperFunction = (opt) => {
+      let {
+        blockHelperEl,
+        blockHelperMainEl,
+        options,
+        isArray,
+        statusValues,
+        templateObject
+      } = opt;
+      if (isBlockHelperOnly) {
+        if (!blockHelperEl) blockHelperEl = mainEl!;
+      }
+
+      let currentOptions = getOptions(options, isArray);
+      const isOptionsFunction = checkFunction(currentOptions);
+
+      if (!isOptionsFunction && currentOptions)
+        currentOptions = { ...currentOptions };
+
+      const statusValue =
+        bindStatus !== undefined
+          ? statusValues[bindStatus as string]
+          : undefined;
+      connectWebSocket({
+        el: blockHelperEl,
+        mainEl: blockHelperMainEl,
+        source,
+        isBlockHelperOnly,
+        templateObject,
+        allowedContentTypes,
+        disallowedTags,
+        sanitize,
+        statusValue,
+        sanitizeConfig,
+        indicators
+      });
       // const marker = (blockHelperEl ??
       //   data.els.find((element) => element.id === socket.nodeId)
       //     ?.el) as unknown as Comment;

@@ -157,6 +157,11 @@ interface HMPLIndicator {
   content: string; // The content/message displayed by this indicator.
 }
 
+interface HMPLSocketIndicator {
+  trigger: HMPLIndicatorTrigger; // The status that triggers this indicator.
+  content: string; // The content/message displayed by this indicator.
+}
+
 /**
  * Represents the allowed content types for a request or response.
  * Can be either an array of strings specifying content type substrings (e.g., ["text/html", "application/json"])
@@ -204,6 +209,7 @@ interface HMPLSocketInfo {
   initId?: string | number;
   allowedContentTypes?: HMPLContentTypes;
   indicators?: HMPLIndicator[];
+  after?: string;
   sanitize?: boolean;
   disallowedTags?: HMPLDisallowedTag[];
   bind?: string | HMPLBindOptions;
@@ -231,6 +237,21 @@ interface MakeRequestParams {
   reqObject?: HMPLRequest;
   indicators?: HMPLParsedIndicators;
   currentClearInterval?: HMPLClearInterval;
+}
+
+interface ConnectWebSocketParams {
+  el: Element | undefined;
+  mainEl: Element | undefined;
+  source: string;
+  isBlockHelperOnly: boolean;
+  templateObject: HMPLInstance;
+  allowedContentTypes: HMPLContentTypes;
+  disallowedTags: HMPLDisallowedTag[];
+  sanitize: boolean;
+  statusValue?: HMPLStatusValue;
+  sanitizeConfig?: Config;
+  indicators?: HMPLParsedIndicators;
+  protocols?: string | string[];
 }
 
 /**
@@ -602,5 +623,6 @@ export {
   BlockHelperFunction,
   RenderFunction,
   RenderTemplateParams,
-  MakeRequestParams
+  MakeRequestParams,
+  ConnectWebSocketParams
 };
