@@ -1,0 +1,22 @@
+{
+  "name": "hmpl-docs",
+  "description": "hmpl documentation",
+  "license": "MIT",
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "node scripts/serve.js --watch",
+    "start": "node scripts/serve.js --watch",
+    "build": "node scripts/build.js",
+    "preview": "node scripts/serve.js"
+  },
+  "dependencies": {
+    "gray-matter": "^4.0.3",
+    "hmpl-js": "^3.2.1",
+    "json5": "^2.2.3",
+    "markdown-it": "^14.1.0",
+    "markdown-it-anchor": "^9.2.0",
+    "markdown-it-container": "^4.0.0",
+    "shiki": "^4.6.1"
+  }
+}
